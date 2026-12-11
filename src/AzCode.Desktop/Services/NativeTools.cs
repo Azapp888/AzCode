@@ -61,7 +61,10 @@ public sealed class NativeTools : IAgentToolModule
             }
 
             case "screenshot":
-                return WindowsAutomation.Screenshot(args["path"]?.ToString());
+            {
+                var handle = args["handle"] is null ? (long?)null : (long)args["handle"]!.GetValue<double>();
+                return WindowsAutomation.Screenshot(args["path"]?.ToString(), handle, args["title"]?.ToString());
+            }
 
             case "wait":
                 return WindowsAutomation.Wait(Int(args, "ms", 800));
@@ -150,9 +153,11 @@ public sealed class NativeTools : IAgentToolModule
                 ["text"] = Str("要写入的文本"),
             }, new[] { "text" }),
 
-            Fn("screenshot", "截取整个屏幕并保存为 PNG，返回文件路径与尺寸。", new JsonObject
+            Fn("screenshot", "截图并保存为 PNG，返回文件路径与尺寸。省略 handle/title 时截整个屏幕。", new JsonObject
             {
                 ["path"] = Str("保存路径，省略则写入 %APPDATA%\\AzCode\\shots"),
+                ["handle"] = Num("只截某个窗口：窗口句柄（来自 list_windows）"),
+                ["title"] = Str("只截某个窗口：窗口标题片段"),
             }, Array.Empty<string>()),
 
             Fn("wait", "等待若干毫秒（上限 10000），用于等界面加载。", new JsonObject

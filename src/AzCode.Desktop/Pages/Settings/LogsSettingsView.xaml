@@ -17,6 +17,7 @@
                 <TextBlock Style="{StaticResource Text.RowTitle}" Text="日志位置与热键" />
                 <TextBlock Style="{StaticResource Text.Tiny}" Margin="0,4,0,0"
                            Text="崩溃与关键路径按天写入 %APPDATA%\AzCode\logs；悬浮助理热键 Ctrl+Alt+Space（被占用时不会生效，日志里会记录）。" />
+                <TextBlock x:Name="TxtHotkey" Style="{StaticResource Text.Tiny}" Margin="0,6,0,0" />
             </StackPanel>
         </Border>
 

@@ -256,64 +256,134 @@ public static partial class WindowsAutomation
 
     // ==================== 截图 ====================
 
-    /// <summary>截取整个虚拟屏幕到 PNG；返回路径与尺寸。</summary>
-    public static string Screenshot(string? path)
+    /// <summary>
+    /// 截图：不给 handle/title 就抓整个虚拟屏幕，给了就抓那个窗口；写成 PNG 并返回路径与尺寸。
+    /// 走 GDI（本进程是 per-monitor DPI aware，拿到的是物理像素），不额外拉 System.Drawing。
+    /// </summary>
+    public static string Screenshot(string? path, long? handle = null, string? title = null)
     {
         try
         {
+            var hwnd = IntPtr.Zero;
+            if (handle is > 0) hwnd = new IntPtr(handle.Value);
+            else if (!string.IsNullOrWhiteSpace(title)) hwnd = FindWindowByTitle(title);
+
+            if (handle is > 0 && !IsWindow(hwnd)) return FailJson("目标窗口已关闭");
+            if ((handle is null or <= 0) && !string.IsNullOrWhiteSpace(title) && hwnd == IntPtr.Zero)
+                return FailJson($"没有找到标题包含「{title}」的窗口");
+
+            int left = 0, top = 0, width, height;
+            if (hwnd != IntPtr.Zero)
+            {
+                if (!GetWindowRect(hwnd, out var rect)) return FailJson("读取窗口尺寸失败");
+                left = rect.Left;
+                top = rect.Top;
+                width = rect.Right - rect.Left;
+                height = rect.Bottom - rect.Top;
+            }
+            else
+            {
+                left = GetSystemMetrics(SmXVirtualScreen);
+                top = GetSystemMetrics(SmYVirtualScreen);
+                width = GetSystemMetrics(SmCxVirtualScreen);
+                height = GetSystemMetrics(SmCyVirtualScreen);
+            }
+
+            if (width <= 0 || height <= 0) return FailJson("目标区域为空，截不到内容");
+
             var dir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzCode", "shots");
             Directory.CreateDirectory(dir);
             var target = string.IsNullOrWhiteSpace(path)
                 ? Path.Combine(dir, $"shot-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png")
                 : path;
+            var targetDir = Path.GetDirectoryName(Path.GetFullPath(target));
+            if (!string.IsNullOrWhiteSpace(targetDir)) Directory.CreateDirectory(targetDir);
 
-            // 用 PowerShell + System.Drawing 截图：避免给 WPF 工程再加 System.Drawing 依赖。
-            var script = $"""
-                Add-Type -AssemblyName System.Drawing
-                Add-Type -AssemblyName System.Windows.Forms
-                $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
-                $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-                $g = [System.Drawing.Graphics]::FromImage($bmp)
-                $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
-                $bmp.Save('{target.Replace("'", "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
-                $g.Dispose(); $bmp.Dispose()
-                Write-Output "$($b.Width)x$($b.Height)"
-                """;
+            var screenDc = GetDC(IntPtr.Zero);
+            if (screenDc == IntPtr.Zero) return FailJson("拿不到屏幕设备上下文");
 
-            var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command -")
+            var memDc = CreateCompatibleDC(screenDc);
+            if (memDc == IntPtr.Zero)
             {
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            };
+                ReleaseDC(IntPtr.Zero, screenDc);
+                return FailJson("创建内存设备上下文失败");
+            }
 
-            using var process = Process.Start(psi);
-            if (process is null) return FailJson("无法启动截图进程");
-
-            process.StandardInput.Write(script);
-            process.StandardInput.Close();
-            var output = process.StandardOutput.ReadToEnd().Trim();
-            var error = process.StandardError.ReadToEnd().Trim();
-            process.WaitForExit(15_000);
-
-            if (!File.Exists(target))
-                return FailJson(string.IsNullOrWhiteSpace(error) ? "截图失败" : error);
-
-            var info = new FileInfo(target);
-            return OkJson(new JsonObject
+            var bitmap = CreateCompatibleBitmap(screenDc, width, height);
+            if (bitmap == IntPtr.Zero)
             {
-                ["path"] = target,
-                ["size"] = output,
-                ["bytes"] = info.Length,
-            });
+                DeleteDC(memDc);
+                ReleaseDC(IntPtr.Zero, screenDc);
+                return FailJson($"创建位图失败（目标区域 {width}x{height}）");
+            }
+
+            var previous = SelectObject(memDc, bitmap);
+            try
+            {
+                var copied = false;
+                if (hwnd != IntPtr.Zero)
+                    copied = PrintWindow(hwnd, memDc, PwRenderFullContent);
+
+                if (!copied)
+                {
+                    var sourceDc = hwnd != IntPtr.Zero ? GetWindowDC(hwnd) : screenDc;
+                    if (sourceDc != IntPtr.Zero)
+                    {
+                        copied = BitBlt(memDc, 0, 0, width, height, sourceDc,
+                            hwnd != IntPtr.Zero ? 0 : left, hwnd != IntPtr.Zero ? 0 : top, SrcCopy);
+                        if (hwnd != IntPtr.Zero) ReleaseDC(hwnd, sourceDc);
+                    }
+                }
+
+                if (!copied) return FailJson("复制屏幕内容失败（可能被显卡驱动或受保护窗口拦截）");
+
+                var frame = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                    bitmap, IntPtr.Zero, System.Windows.Int32Rect.Empty,
+                    System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                frame.Freeze();
+
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
+                using (var stream = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.Read))
+                    encoder.Save(stream);
+
+                return OkJson(new JsonObject
+                {
+                    ["path"] = target,
+                    ["width"] = width,
+                    ["height"] = height,
+                    ["bytes"] = new FileInfo(target).Length,
+                    ["window"] = hwnd != IntPtr.Zero ? SafeTitle(hwnd) : "",
+                });
+            }
+            finally
+            {
+                SelectObject(memDc, previous);
+                DeleteObject(bitmap);
+                DeleteDC(memDc);
+                ReleaseDC(IntPtr.Zero, screenDc);
+            }
         }
         catch (Exception ex)
         {
             return FailJson(ex.Message);
+        }
+    }
+
+    private static string SafeTitle(IntPtr hwnd)
+    {
+        try
+        {
+            var length = GetWindowTextLength(hwnd);
+            if (length <= 0) return "";
+            var buffer = new System.Text.StringBuilder(length + 1);
+            GetWindowText(hwnd, buffer, buffer.Capacity);
+            return buffer.ToString();
+        }
+        catch
+        {
+            return "";
         }
     }
 
@@ -371,4 +441,60 @@ public static partial class WindowsAutomation
 
     [DllImport("user32.dll")]
     private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+
+    [DllImport("user32.dll")]
+    private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDC(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindowDC(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int width, int height);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr obj);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool BitBlt(IntPtr destDc, int x, int y, int width, int height,
+        IntPtr srcDc, int srcX, int srcY, uint rop);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    private const uint SrcCopy = 0x00CC0020;
+    private const uint PwRenderFullContent = 0x00000002;
+    private const int SmXVirtualScreen = 76;
+    private const int SmYVirtualScreen = 77;
+    private const int SmCxVirtualScreen = 78;
+    private const int SmCyVirtualScreen = 79;
 }

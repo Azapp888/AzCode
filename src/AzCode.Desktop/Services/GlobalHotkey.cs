@@ -17,6 +17,9 @@ public sealed class GlobalHotkey : IDisposable
     private IntPtr _handle;
     private bool _registered;
 
+    /// <summary>最近一次注册结果（中文），设置页直接显示，注册失败也不会影响主窗口。</summary>
+    public static string Status { get; private set; } = "尚未注册";
+
     public event Action? Pressed;
 
     /// <summary>在指定窗口上注册热键；失败返回 false（多半是被别的程序占用）。</summary>
@@ -25,18 +28,30 @@ public sealed class GlobalHotkey : IDisposable
         try
         {
             _handle = new WindowInteropHelper(window).Handle;
-            if (_handle == IntPtr.Zero) return false;
+            if (_handle == IntPtr.Zero)
+            {
+                Status = "注册失败：窗口句柄还没准备好";
+                return false;
+            }
 
             _source = HwndSource.FromHwnd(_handle);
-            if (_source is null) return false;
+            if (_source is null)
+            {
+                Status = "注册失败：拿不到窗口消息源";
+                return false;
+            }
             _source.AddHook(WndProc);
 
             var vk = (uint)KeyInterop.VirtualKeyFromKey(key);
             _registered = RegisterHotKey(_handle, HotkeyId, (uint)modifiers, vk);
+            Status = _registered
+                ? "Ctrl+Alt+Space 已注册"
+                : "Ctrl+Alt+Space 注册失败（可能被其它程序占用）";
             return _registered;
         }
-        catch
+        catch (Exception ex)
         {
+            Status = "注册失败：" + ex.Message;
             return false;
         }
     }
@@ -65,6 +80,7 @@ public sealed class GlobalHotkey : IDisposable
         _registered = false;
         _source?.RemoveHook(WndProc);
         _source = null;
+        Status = "已释放（主窗口已关闭）";
     }
 
     [DllImport("user32.dll", SetLastError = true)]

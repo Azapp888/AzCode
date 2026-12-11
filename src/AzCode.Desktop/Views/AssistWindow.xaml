@@ -40,10 +40,16 @@
                                Margin="10,2,0,0"
                                Text="Ctrl+Alt+Space 唤出 · Esc 收起 · 可拖动" />
                 </StackPanel>
-                <Button Grid.Column="1"
-                        Style="{StaticResource Btn.Text}"
-                        Content="收起"
-                        Click="BtnHide_Click" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="BtnMain"
+                            Style="{StaticResource Btn.Text}"
+                            Content="主窗"
+                            Margin="0,0,6,0"
+                            Click="BtnMain_Click" />
+                    <Button Style="{StaticResource Btn.Text}"
+                            Content="收起"
+                            Click="BtnHide_Click" />
+                </StackPanel>
             </Grid>
 
             <Grid Grid.Row="1" Margin="0,10,0,0">
@@ -64,7 +70,7 @@
                         Click="BtnRun_Click" />
             </Grid>
 
-            <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="ScrollOut" Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
                 <TextBlock x:Name="TxtOutput"
                            Style="{StaticResource Text.Value}"
                            FontSize="13"

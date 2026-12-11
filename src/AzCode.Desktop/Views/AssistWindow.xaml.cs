@@ -47,6 +47,16 @@ public partial class AssistWindow : Window
 
     private void BtnHide_Click(object sender, RoutedEventArgs e) => Hide();
 
+    /// <summary>回主窗：收起小窗并激活主窗口（小窗不持有任何主窗状态，只做激活）。</summary>
+    private void BtnMain_Click(object sender, RoutedEventArgs e)
+    {
+        Hide();
+        if (Application.Current?.MainWindow is not { } main) return;
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        main.Show();
+        main.Activate();
+    }
+
     private void TxtTask_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || Keyboard.Modifiers == ModifierKeys.Shift) return;
@@ -115,10 +125,12 @@ public partial class AssistWindow : Window
 
             case AgentUiKind.AssistantDelta:
                 TxtOutput.Text += ev.Text;
+                ScrollOut.ScrollToEnd();
                 break;
 
             case AgentUiKind.Assistant:
                 TxtOutput.Text = ev.Text;
+                ScrollOut.ScrollToEnd();
                 break;
 
             case AgentUiKind.ToolStart:
