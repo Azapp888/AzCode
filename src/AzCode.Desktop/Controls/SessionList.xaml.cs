@@ -5,14 +5,17 @@ using AzCode.Desktop.Services;
 namespace AzCode.Desktop.Controls;
 
 /// <summary>
-/// 侧栏会话列表：展示 <see cref="SessionStore"/> 的会话，负责切换/重命名/删除。
+/// 侧栏会话列表：展示 <see cref="SessionStore"/> 的会话，负责新建/切换/重命名/删除。
 /// 只发事件不碰聊天页，由 MainWindow 决定切换后做什么。
 /// </summary>
 public partial class SessionList : UserControl
 {
     private bool _loading;
 
-    /// <summary>切换到某个会话（含删除后落回另一会话）。</summary>
+    /// <summary>最近一次渲染的快照，内容没变就不重建列表（避免每个回合闪一次淡入动画）。</summary>
+    private string _signature = "";
+
+    /// <summary>切换到某个会话（含新建与删除后落回另一会话）。</summary>
     public event Action<string>? SessionSelected;
 
     public SessionList()
@@ -27,8 +30,13 @@ public partial class SessionList : UserControl
 
     public void Reload()
     {
-        _loading = true;
         var items = SessionStore.List();
+        var signature = SessionStore.CurrentId + "#" +
+            string.Join("|", items.Select(s => s.Id + s.Title + s.Subtitle));
+        if (signature == _signature) return;
+        _signature = signature;
+
+        _loading = true;
         List.ItemsSource = items;
         List.SelectedItem = items.FirstOrDefault(s => s.Id == SessionStore.CurrentId);
         _loading = false;
@@ -45,18 +53,30 @@ public partial class SessionList : UserControl
 
     private void List_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => RenameSelected();
 
-    private void Rename_Click(object sender, RoutedEventArgs e) => RenameSelected();
+    private void RenameItem_Click(object sender, RoutedEventArgs e) => RenameSelected(ItemOf(sender));
 
-    private void RenameSelected()
+    private void DeleteItem_Click(object sender, RoutedEventArgs e) => Delete(ItemOf(sender));
+
+    private static SessionInfo? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as SessionInfo;
+
+    private void RenameSelected() => RenameSelected(List.SelectedItem as SessionInfo);
+
+    private void RenameSelected(SessionInfo? info)
     {
-        if (List.SelectedItem is not SessionInfo info) return;
+        if (info is null) return;
         var title = Prompt("重命名会话", info.Title);
         if (title is not null) SessionStore.Rename(info.Id, title);
     }
 
-    private void Delete_Click(object sender, RoutedEventArgs e)
+    private void BtnNew_Click(object sender, RoutedEventArgs e)
     {
-        if (List.SelectedItem is not SessionInfo info) return;
+        var info = SessionStore.New();
+        SessionSelected?.Invoke(info.Id);
+    }
+
+    private void Delete(SessionInfo? info)
+    {
+        if (info is null) return;
         if (SessionStore.List().Count <= 1)
         {
             MessageBox.Show("至少保留一个会话。", "AzCode", MessageBoxButton.OK, MessageBoxImage.Information);
