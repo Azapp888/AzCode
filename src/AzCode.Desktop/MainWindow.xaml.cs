@@ -52,6 +52,9 @@ public partial class MainWindow : Window
 
         _ready = true;
         Navigate("chat");
+
+        // 版本号以程序集为准，界面文字只是初值。
+        TxtVersion.Text = "magic " + (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "1.0.0");
     }
 
     /// <summary>

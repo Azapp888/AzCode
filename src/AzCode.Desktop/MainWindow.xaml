@@ -222,7 +222,7 @@
                                    x:Name="TxtVersion"
                                    Style="{StaticResource Text.Tiny}"
                                    Margin="6,8,0,0"
-                                   Text="magic 0.1.0" />
+                                   Text="magic 1.0.0" />
                     </Grid>
                 </Border>
 
