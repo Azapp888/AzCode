@@ -1,6 +1,7 @@
 <Window x:Class="AzCode.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:AzCode.Desktop.Controls"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="AzCode"
         Width="1180"
@@ -215,12 +216,7 @@
 
                         <TextBlock Grid.Row="3" Style="{StaticResource Text.Hint}" Text="最近会话" Margin="6,0,0,6" />
 
-                        <StackPanel Grid.Row="4">
-                            <TextBlock x:Name="TxtSessionsEmpty"
-                                       Style="{StaticResource Text.Tiny}"
-                                       Margin="6,2,0,0"
-                                       Text="多会话管理即将上线，当前保留一份连续历史。" />
-                        </StackPanel>
+                        <controls:SessionList x:Name="Sessions" Grid.Row="4" />
 
                         <TextBlock Grid.Row="5"
                                    x:Name="TxtVersion"

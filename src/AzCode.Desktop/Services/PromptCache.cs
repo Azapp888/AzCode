@@ -61,12 +61,12 @@ public static partial class PromptCache
         return string.Join("\n\n", parts);
     }
 
-    /// <summary>取历史中最近一条运行时 system 消息内容；无则返回 null。</summary>
+    /// <summary>取历史中最近一条运行时 system 消息内容；无则返回 null。折叠摘要不算运行时上下文。</summary>
     public static string? LatestRuntime(IEnumerable<ChatMessage> history)
     {
         string? found = null;
         foreach (var m in history)
-            if (m.Role == "system") found = m.Content;
+            if (m.Role == "system" && !ContextCompressor.IsSummary(m)) found = m.Content;
         return found;
     }
 

@@ -17,6 +17,10 @@ public partial class App : Application
         new SkillStore().SeedBuiltins();
         ThemeService.ApplyFromConfig(Config);
 
+        // 记忆总开关与旧单会话数据迁移都在启动时初始化一次。
+        MemoryStore.Enabled = Config.MemoryEnabled;
+        _ = SessionStore.List();
+
         var window = new MainWindow();
         MainWindow = window;
         window.Show();

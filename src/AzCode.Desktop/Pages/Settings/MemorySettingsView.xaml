@@ -6,19 +6,46 @@
         <StackPanel MaxWidth="760" HorizontalAlignment="Left">
             <TextBlock Style="{StaticResource Text.SectionLabel}" Text="记忆设置" />
             <Border Style="{StaticResource Card.Group}">
-                <StackPanel Margin="14,14,14,14">
-                    <StackPanel Orientation="Horizontal">
-                        <Viewbox Width="20" Height="20" VerticalAlignment="Center">
-                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Memory}" Fill="{DynamicResource Status.Off}" />
-                        </Viewbox>
-                        <TextBlock Style="{StaticResource Text.RowTitle}"
-                                   Margin="12,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Text="记忆设置即将上线" />
+                <StackPanel>
+                    <Grid Margin="14,12,14,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="长期记忆" />
+                            <TextBlock Style="{StaticResource Text.Tiny}" Margin="0,3,0,0"
+                                       Text="开启后，已保存的记忆会注入每次对话的运行时上下文；内容不变不会重复追加，前缀缓存保持温热。" />
+                        </StackPanel>
+                        <ToggleButton x:Name="ChipMemory" Grid.Column="1" Style="{StaticResource Chip}"
+                                      Content="开启" Click="ChipMemory_Click" />
+                    </Grid>
+
+                    <Border Height="1" Margin="14,0,14,0" Background="{DynamicResource Stroke.Divider}" />
+
+                    <Grid Margin="14,12,14,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="记忆条目" />
+                            <TextBlock x:Name="TxtCount" Style="{StaticResource Text.Value}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource Btn.Outline}" Content="打开记忆页"
+                                Margin="0,0,8,0" Click="OpenMemoryPage_Click" />
+                        <Button Grid.Column="2" Style="{StaticResource Btn.Text}" Content="清空全部" Click="ClearAll_Click" />
+                    </Grid>
+
+                    <Border Height="1" Margin="14,0,14,0" Background="{DynamicResource Stroke.Divider}" />
+
+                    <StackPanel Margin="14,12,14,14">
+                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="存储位置" />
+                        <TextBlock x:Name="TxtPath" Style="{StaticResource Text.Tiny}" Margin="0,3,0,0" />
+                        <TextBlock Style="{StaticResource Text.Tiny}" Margin="0,10,0,0"
+                                   Text="会话库同样落在 %APPDATA%\AzCode\sessions，每个会话一个 JSON 文件。" />
                     </StackPanel>
-                    <TextBlock Style="{StaticResource Text.Muted}"
-                               Margin="0,10,0,0"
-                               Text="之后可以在这里管理记忆条目、自动注入策略与存储位置。" />
                 </StackPanel>
             </Border>
         </StackPanel>

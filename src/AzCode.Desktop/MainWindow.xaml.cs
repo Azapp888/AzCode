@@ -33,6 +33,13 @@ public partial class MainWindow : Window
         // Mica/Acrylic 需要真实句柄；SourceInitialized 在窗口创建后、显示前触发。
         SourceInitialized += (_, _) => ApplyBackdrop();
 
+        // 切会话后重载聊天页（会话本体由 SessionStore 管，聊天页只负责显示）。
+        Sessions.SessionSelected += _ =>
+        {
+            NavChat.IsChecked = true;
+            if (_pages.TryGetValue("chat", out var page) && page is ChatPage chat) chat.ReloadSession();
+        };
+
         _ready = true;
         Navigate("chat");
     }
@@ -118,8 +125,16 @@ public partial class MainWindow : Window
     private void BtnNewChat_Click(object sender, RoutedEventArgs e)
     {
         NavChat.IsChecked = true;
-        Navigate("chat");
-        if (_pages["chat"] is ChatPage chat) chat.NewConversation();
+
+        if (_pages.TryGetValue("chat", out var page) && page is ChatPage chat)
+        {
+            chat.NewConversation();
+            Sessions.Reload();
+        }
+        else
+        {
+            Navigate("chat");
+        }
     }
 
     private void BtnTheme_Click(object sender, RoutedEventArgs e) => ThemeService.Toggle();

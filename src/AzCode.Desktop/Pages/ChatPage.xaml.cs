@@ -59,16 +59,6 @@ public partial class ChatPage : UserControl
         LoadHistory();
     }
 
-    /// <summary>清空当前会话，回到欢迎态。</summary>
-    public void NewConversation()
-    {
-        ConversationStore.Clear();
-        _items.Clear();
-        _typing = null;
-        _openTools.Clear();
-        ShowWelcome();
-    }
-
     private void LoadHistory()
     {
         foreach (var msg in ConversationStore.Load())

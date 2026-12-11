@@ -5,34 +5,95 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="56" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Style="{StaticResource Text.BarTitle}"
-                   Text="记忆"
-                   Margin="16,0,16,0"
-                   VerticalAlignment="Center" />
+        <Grid Grid.Row="0" Margin="16,0,16,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Text.BarTitle}" Text="记忆" VerticalAlignment="Center" />
+            <TextBlock x:Name="TxtCount"
+                       Grid.Column="1"
+                       Style="{StaticResource Text.Hint}"
+                       VerticalAlignment="Center" />
+        </Grid>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,0,16,16">
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left">
-                <TextBlock Style="{StaticResource Text.SectionLabel}" Text="长期记忆" />
-                <Border Style="{StaticResource Card.Group}">
-                    <StackPanel Margin="14,14,14,14">
-                        <StackPanel Orientation="Horizontal">
-                            <Viewbox Width="20" Height="20" VerticalAlignment="Center">
-                                <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Memory}" Fill="{DynamicResource Status.Off}" />
-                            </Viewbox>
-                            <TextBlock Style="{StaticResource Text.RowTitle}"
-                                       Margin="12,0,0,0"
-                                       VerticalAlignment="Center"
-                                       Text="记忆功能即将上线" />
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource Text.Muted}"
-                                   Margin="0,10,0,0"
-                                   Text="之后可以分条保存 token、习惯与常用方法，Agent 会自动把相关记忆注入上下文，不必每次重复交代。" />
-                    </StackPanel>
-                </Border>
+        <!-- 分类筛选 -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,10">
+            <RadioButton x:Name="ChipAll" Style="{StaticResource Chip}" GroupName="MemCat" Tag="all"
+                         Content="全部" IsChecked="True" Checked="Filter_Checked" />
+            <RadioButton x:Name="ChipSensitive" Style="{StaticResource Chip}" GroupName="MemCat" Tag="sensitive"
+                         Content="敏感信息" Margin="8,0,0,0" Checked="Filter_Checked" />
+            <RadioButton x:Name="ChipHabit" Style="{StaticResource Chip}" GroupName="MemCat" Tag="habit"
+                         Content="使用习惯" Margin="8,0,0,0" Checked="Filter_Checked" />
+            <RadioButton x:Name="ChipMethod" Style="{StaticResource Chip}" GroupName="MemCat" Tag="method"
+                         Content="技能方法" Margin="8,0,0,0" Checked="Filter_Checked" />
+            <RadioButton x:Name="ChipPersonal" Style="{StaticResource Chip}" GroupName="MemCat" Tag="personal"
+                         Content="个性化" Margin="8,0,0,0" Checked="Filter_Checked" />
+        </StackPanel>
+
+        <!-- 记忆列表 -->
+        <Border Grid.Row="2" Margin="16,0,16,0" Style="{StaticResource Card.Group}">
+            <Grid>
+                <ListBox x:Name="List"
+                         Style="{StaticResource List.Plain}"
+                         Margin="8"
+                         SelectionChanged="List_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="2,6,2,6">
+                                <TextBlock Style="{StaticResource Text.Tiny}" Text="{Binding CategoryLabel}" />
+                                <TextBlock Style="{StaticResource Text.Base}" FontSize="14" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <TextBlock x:Name="TxtEmpty"
+                           Style="{StaticResource Text.Muted}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           TextAlignment="Center"
+                           Text="还没有记忆。告诉 AzCode 你的习惯或常用信息，它会在这里留一条。"
+                           Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <!-- 编辑选中项 -->
+        <Border Grid.Row="3" Margin="16,10,16,0" Style="{StaticResource Card.Field}" Visibility="Collapsed" x:Name="EditPanel">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.RowTitle}" Text="编辑记忆" />
+                <TextBox x:Name="TxtEdit" Style="{StaticResource Input.Multiline}" MinHeight="60" Margin="0,8,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button Style="{StaticResource Btn.Primary}" Content="保存修改" Width="120" Click="BtnSaveEdit_Click" />
+                    <Button Style="{StaticResource Btn.Text}" Content="删除这条" Margin="10,0,0,0" Click="BtnDelete_Click" />
+                </StackPanel>
             </StackPanel>
-        </ScrollViewer>
+        </Border>
+
+        <!-- 新增 -->
+        <Border Grid.Row="4" Margin="16,10,16,16" Style="{StaticResource Card.GlassPanel}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TxtNew" Style="{StaticResource Input.Bare}" MinHeight="34" Padding="2,6,2,6"
+                         TextWrapping="Wrap" />
+                <TextBlock x:Name="TxtNewHint"
+                           Style="{StaticResource Text.Base}"
+                           Foreground="{DynamicResource Text.Caption}"
+                           IsHitTestVisible="False"
+                           Margin="3,7,0,0"
+                           Text="记一条…（按当前分类保存，全部时存为个性化）" />
+                <Button Grid.Column="1" Style="{StaticResource Btn.Primary}" Content="添加" Width="88" Margin="10,0,0,0"
+                        Click="BtnAdd_Click" />
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>
