@@ -8,8 +8,9 @@ namespace AzCode.Desktop.Services;
 ///  - 技能/插件提示等运行时上下文单独成一条 system 消息；
 ///  - 内容未变时不重复插入，变化时追加到历史末尾，绝不重写前缀；
 ///  - 工具定义顺序固定、不随条件增删。
+/// partial：记忆等运行时上下文由 PromptCache.Memory.cs 注入。
 /// </summary>
-public static class PromptCache
+public static partial class PromptCache
 {
     public const string DefaultSystemPrompt = """
         你是 AzCode，一个运行在 Windows 电脑本地的自动化助手，直接控制这台电脑。
@@ -29,11 +30,14 @@ public static class PromptCache
 
     private static readonly SkillStore Skills = new();
 
+    /// <summary>记忆等运行时上下文；实现见 PromptCache.Memory.cs（默认为空，不改变现有行为）。</summary>
+    private static partial string MemoryContext();
+
     /// <summary>稳定前缀：仅依赖用户长期设置，任务之间字节不变。</summary>
     public static string StablePrefix(AppConfig cfg) =>
         string.IsNullOrWhiteSpace(cfg.SystemPrompt) ? DefaultSystemPrompt : cfg.SystemPrompt;
 
-    /// <summary>运行时上下文：技能与能力提示。变化时应追加而非改写前缀。</summary>
+    /// <summary>运行时上下文：技能、记忆与能力提示。变化时应追加而非改写前缀。</summary>
     public static string RuntimeContext()
     {
         var parts = new List<string>();
@@ -49,6 +53,10 @@ public static class PromptCache
             }
             parts.Add(sb.ToString());
         }
+
+        var memory = MemoryContext();
+        if (!string.IsNullOrWhiteSpace(memory)) parts.Add(memory);
+
         parts.Add(PluginHint);
         return string.Join("\n\n", parts);
     }

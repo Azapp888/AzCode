@@ -17,4 +17,11 @@
     <Resource Include="Assets\app.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 聊天消息 Markdown 渲染（Markdig，BSD-2-Clause） -->
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <!-- 附件域解析 PDF（PdfPig，Apache-2.0） -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+
 </Project>

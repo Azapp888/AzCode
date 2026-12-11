@@ -49,4 +49,9 @@
     <Color x:Key="Brand.PrimaryColor">#3964FE</Color>
     <Color x:Key="Surface.BackgroundColor">#F5F6F7</Color>
 
+    <SolidColorBrush x:Key="Scroll.Thumb" Color="#33000000" />
+    <SolidColorBrush x:Key="Scroll.ThumbHover" Color="#55000000" />
+
+    <!-- 系统材质（Mica/Acrylic）生效时覆盖整个窗口的半透明底色 -->
+    <SolidColorBrush x:Key="Mica.Tint" Color="#B8F5F6F7" />
 </ResourceDictionary>

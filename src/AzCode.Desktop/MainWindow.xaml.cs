@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using AzCode.Desktop.Models;
 using AzCode.Desktop.Pages;
 using AzCode.Desktop.Services;
@@ -9,6 +11,7 @@ namespace AzCode.Desktop;
 /// <summary>
 /// 桌面端外壳：自绘标题栏 + 左侧常驻导航 + 右侧内容区。
 /// 对应 Android 端的 DrawerLayout + 各 Activity，桌面改用导航切换内容区。
+/// 窗口材质由 <see cref="WindowBackdrop"/> 提供：Win11 Mica / Win10 Acrylic / 纯色兜底。
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -19,10 +22,40 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ThemeService.Changed += mode => Dispatcher.Invoke(() => TxtTheme.Text = mode == AppThemeMode.Dark ? "亮色" : "暗色");
+
+        ThemeService.Changed += mode => Dispatcher.Invoke(() =>
+        {
+            TxtTheme.Text = mode == AppThemeMode.Dark ? "亮色" : "暗色";
+            ApplyBackdrop();
+        });
         TxtTheme.Text = ThemeService.Current == AppThemeMode.Dark ? "亮色" : "暗色";
+
+        // Mica/Acrylic 需要真实句柄；SourceInitialized 在窗口创建后、显示前触发。
+        SourceInitialized += (_, _) => ApplyBackdrop();
+
         _ready = true;
         Navigate("chat");
+    }
+
+    /// <summary>
+    /// 套用窗口材质：有材质时窗口透明、由 Root 的半透明底透出 Mica/Acrylic；
+    /// 没有材质（老系统或全部调用失败）时退回主题纯色，避免出现黑窗。
+    /// </summary>
+    private void ApplyBackdrop()
+    {
+        var dark = ThemeService.Current == AppThemeMode.Dark;
+        var kind = WindowBackdrop.Apply(this, dark);
+
+        if (kind == WindowBackdrop.BackdropKind.Solid)
+        {
+            Background = (Brush)FindResource("Surface.Background");
+            Root.SetResourceReference(Border.BackgroundProperty, "Surface.Background");
+        }
+        else
+        {
+            Background = Brushes.Transparent;
+            Root.SetResourceReference(Border.BackgroundProperty, "Mica.Tint");
+        }
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -36,6 +69,7 @@ public partial class MainWindow : Window
     {
         switch (tag)
         {
+            case "memory": NavMemory.IsChecked = true; break;
             case "skills": NavSkills.IsChecked = true; break;
             case "github": NavGithub.IsChecked = true; break;
             case "settings": NavSettings.IsChecked = true; break;
@@ -52,6 +86,7 @@ public partial class MainWindow : Window
         {
             page = tag switch
             {
+                "memory" => new MemoryPage(),
                 "skills" => new SkillsPage(_cfg),
                 "github" => new GithubPage(_cfg),
                 "settings" => new SettingsPage(_cfg),
@@ -59,7 +94,25 @@ public partial class MainWindow : Window
             };
             _pages[tag] = page;
         }
+
         ContentHost.Content = page;
+        AnimateIn(page);
+    }
+
+    /// <summary>页面切换动效：淡入 + 轻微上移，180~220ms，原生 Fluent 节奏。</summary>
+    private static void AnimateIn(UIElement page)
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        page.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { EasingFunction = ease });
+
+        if (page.RenderTransform is not TranslateTransform slide)
+        {
+            slide = new TranslateTransform();
+            page.RenderTransform = slide;
+        }
+        slide.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
     }
 
     private void BtnNewChat_Click(object sender, RoutedEventArgs e)

@@ -14,7 +14,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Text.RowTitle}" Text="{Binding Title}" />
                         <TextBlock x:Name="Desc"
-                                   Style="{StaticResource Text.Secondary}"
+                                   Style="{StaticResource Text.Muted}"
                                    Margin="0,4,0,0"
                                    Text="{Binding Skill.Description}" />
                         <TextBlock x:Name="Detail"
@@ -129,12 +129,12 @@
                     </Grid>
                 </Border>
                 <TextBlock x:Name="TxtMsg"
-                           Style="{StaticResource Text.Caption}"
+                           Style="{StaticResource Text.Hint}"
                            Margin="4,8,0,0" />
 
                 <TextBlock Style="{StaticResource Text.SectionLabel}" Text="已安装技能" Margin="4,20,0,8" />
                 <TextBlock x:Name="TxtEmpty"
-                           Style="{StaticResource Text.Caption}"
+                           Style="{StaticResource Text.Hint}"
                            Text="还没有技能。"
                            Visibility="Collapsed" />
                 <ItemsControl x:Name="SkillList" ItemTemplate="{StaticResource SkillRow}" />

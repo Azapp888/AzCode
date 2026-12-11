@@ -11,7 +11,8 @@ namespace AzCode.Desktop.Pages;
 
 /// <summary>
 /// 主对话页：复刻 Android activity_main 的气泡式消息流 + 玻璃输入区。
-/// 首版以纯文本渲染 Markdown 内容（公式与代码块降级为等宽文本）。
+/// 助手消息支持 Markdown 渲染（见 Controls/MarkdownRenderer）；
+/// 输入区由 Controls/ModelPicker 与 Controls/AttachmentBar 组成，附件处理在 ChatPage.Files.cs 扩展。
 /// </summary>
 public partial class ChatPage : UserControl
 {
@@ -44,9 +45,10 @@ public partial class ChatPage : UserControl
         _cfg = cfg;
         InitializeComponent();
         ChatList.ItemsSource = _items;
-        TxtModel.Text = string.IsNullOrWhiteSpace(cfg.Model) ? "未配置模型" : cfg.Model;
+        ModelChip.SetModel(cfg.Model);
+        ModelChip.Clicked += () => (Window.GetWindow(this) as MainWindow)?.ShowSettings();
         // 设置页改完模型后切回对话页要同步 chip 文案。
-        Loaded += (_, _) => TxtModel.Text = string.IsNullOrWhiteSpace(_cfg.Model) ? "未配置模型" : _cfg.Model;
+        Loaded += (_, _) => ModelChip.SetModel(_cfg.Model);
         LoadHistory();
     }
 
@@ -115,10 +117,17 @@ public partial class ChatPage : UserControl
 
     private void BtnStop_Click(object sender, RoutedEventArgs e) => _cts?.Cancel();
 
-    private void BtnModel_Click(object sender, RoutedEventArgs e)
+    private void Root_DragOver(object sender, DragEventArgs e)
     {
-        BtnModel.IsChecked = false;
-        (Window.GetWindow(this) as MainWindow)?.ShowSettings();
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Root_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
+        e.Handled = true;
+        OnFilesDropped(files);
     }
 
     private async void Send()
@@ -142,7 +151,6 @@ public partial class ChatPage : UserControl
         RemoveWelcome();
         Add(new ChatItem { Kind = ChatKind.User, Text = task });
 
-        _cfg.Model = string.IsNullOrWhiteSpace(_cfg.Model) ? TxtModel.Text : _cfg.Model;
         _cts = new CancellationTokenSource();
         _runner = new AgentRunner(_cfg);
         _runner.UiEvent += OnUiEvent;

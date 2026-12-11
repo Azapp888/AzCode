@@ -1,0 +1,38 @@
+<UserControl x:Class="AzCode.Desktop.Pages.MemoryPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock Style="{StaticResource Text.BarTitle}"
+                   Text="记忆"
+                   Margin="16,0,16,0"
+                   VerticalAlignment="Center" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,0,16,16">
+            <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                <TextBlock Style="{StaticResource Text.SectionLabel}" Text="长期记忆" />
+                <Border Style="{StaticResource Card.Group}">
+                    <StackPanel Margin="14,14,14,14">
+                        <StackPanel Orientation="Horizontal">
+                            <Viewbox Width="20" Height="20" VerticalAlignment="Center">
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Memory}" Fill="{DynamicResource Status.Off}" />
+                            </Viewbox>
+                            <TextBlock Style="{StaticResource Text.RowTitle}"
+                                       Margin="12,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Text="记忆功能即将上线" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Text.Muted}"
+                                   Margin="0,10,0,0"
+                                   Text="之后可以分条保存 token、习惯与常用方法，Agent 会自动把相关记忆注入上下文，不必每次重复交代。" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

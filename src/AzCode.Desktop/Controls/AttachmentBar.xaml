@@ -1,0 +1,24 @@
+<UserControl x:Class="AzCode.Desktop.Controls.AttachmentBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 附件条占位：多模态/附件域接管后在这里渲染缩略图胶囊与文件类型图标 -->
+    <StackPanel Orientation="Horizontal">
+        <Button x:Name="BtnAttach"
+                Style="{StaticResource Btn.Circle}"
+                Width="30"
+                Height="30"
+                Padding="8"
+                Click="BtnAttach_Click"
+                ToolTip="添加附件（即将上线）">
+            <Viewbox Width="15" Height="15">
+                <Path Style="{StaticResource Icon.Muted}" Data="{StaticResource Icon.Attach}" />
+            </Viewbox>
+        </Button>
+        <TextBlock x:Name="TxtHint"
+                   Style="{StaticResource Text.Tiny}"
+                   Text="附件即将上线"
+                   Margin="8,0,0,0"
+                   VerticalAlignment="Center" />
+    </StackPanel>
+</UserControl>

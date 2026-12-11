@@ -17,7 +17,7 @@
                        Text="有什么可以帮你的？"
                        TextAlignment="Center"
                        Margin="0,16,0,0" />
-            <TextBlock Style="{StaticResource Text.Secondary}"
+            <TextBlock Style="{StaticResource Text.Muted}"
                        FontSize="14"
                        Text="用自然语言描述要在电脑上完成的任务，AzCode 会一步步操作。"
                        TextAlignment="Center"
@@ -67,9 +67,17 @@
                                 BorderThickness="1"
                                 CornerRadii="{DynamicResource Radii.BubbleAssistant}"
                                 Padding="{DynamicResource Pad.Bubble}">
-                <TextBlock Style="{StaticResource Text.Base}"
-                           FontSize="15"
-                           Text="{Binding Text}" />
+                <!-- Markdown 渲染：FlowDocumentScrollViewer 隐藏滚动条后自适应内容高度 -->
+                <FlowDocumentScrollViewer Document="{Binding Document}"
+                                          Background="Transparent"
+                                          BorderThickness="0"
+                                          Padding="0"
+                                          IsToolBarVisible="False"
+                                          VerticalScrollBarVisibility="Disabled"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          FontFamily="{DynamicResource Font.Ui}"
+                                          FontSize="15"
+                                          Foreground="{DynamicResource Text.Primary}" />
             </ctrl:RoundedBorder>
         </Grid>
     </DataTemplate>
@@ -83,7 +91,7 @@
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Radius.Button}"
                 Padding="12,7,12,7">
-            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Text}" />
+            <TextBlock Style="{StaticResource Text.Hint}" Text="{Binding Text}" />
         </Border>
     </DataTemplate>
 
@@ -118,7 +126,7 @@
                 CornerRadius="{DynamicResource Radius.Button}"
                 Padding="12,8,12,8">
             <TextBlock x:Name="TypingText"
-                       Style="{StaticResource Text.Caption}"
+                       Style="{StaticResource Text.Hint}"
                        Text="正在输入…" />
         </Border>
     </DataTemplate>
@@ -158,7 +166,7 @@
                 <StackPanel x:Name="Body" Visibility="Collapsed" Margin="12,0,12,11">
                     <Border Background="{DynamicResource Surface.Muted}" CornerRadius="8" Padding="10,8,10,8">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="参数" />
+                            <TextBlock Style="{StaticResource Text.Hint}" Text="参数" />
                             <TextBlock Style="{StaticResource Text.Mono}" Margin="0,4,0,0" Text="{Binding Text}" />
                         </StackPanel>
                     </Border>
@@ -167,7 +175,7 @@
                             Padding="10,8,10,8"
                             Margin="0,8,0,0">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="结果" />
+                            <TextBlock Style="{StaticResource Text.Hint}" Text="结果" />
                             <TextBlock Style="{StaticResource Text.Mono}" Margin="0,4,0,0" Text="{Binding Result}" />
                         </StackPanel>
                     </Border>

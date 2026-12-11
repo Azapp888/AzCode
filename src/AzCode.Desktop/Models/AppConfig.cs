@@ -6,8 +6,9 @@ namespace AzCode.Desktop.Models;
 /// <summary>
 /// 应用配置。持久化到 %APPDATA%\AzCode\config.json。
 /// API Key 可直接填此文件，也可用环境变量 AZCODE_DEEPSEEK_API_KEY（优先）。
+/// partial：各功能域在自己的 AppConfig.&lt;域&gt;.cs 里追加配置项（旧 config.json 缺字段自动取默认值）。
 /// </summary>
-public sealed class AppConfig
+public sealed partial class AppConfig
 {
     public string DeepSeekApiKey { get; set; } = "";
     public string DeepSeekBaseUrl { get; set; } = "https://api.deepseek.com/v1";

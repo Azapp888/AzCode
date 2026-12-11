@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Documents;
+using AzCode.Desktop.Controls;
 
 namespace AzCode.Desktop.Models;
 
@@ -40,6 +42,11 @@ public sealed class ChatItem : INotifyPropertyChanged
 
     /// <summary>附件名等次要说明文字；空字符串表示不显示。</summary>
     public string Note { get; init; } = "";
+
+    private FlowDocument? _document;
+
+    /// <summary>助手消息的 Markdown 渲染结果（首次绑定时解析一次）。</summary>
+    public FlowDocument Document => _document ??= MarkdownRenderer.ToDocument(Text);
 
     private string _status = "执行中";
 

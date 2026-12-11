@@ -32,7 +32,7 @@
                                  Fill="{DynamicResource Status.Off}" />
                         <TextBlock x:Name="TxtHeader"
                                    Grid.Column="1"
-                                   Style="{StaticResource Text.Secondary}"
+                                   Style="{StaticResource Text.Muted}"
                                    Margin="10,0,0,0"
                                    VerticalAlignment="Center"
                                    Text="未接入 GitHub。" />
@@ -97,7 +97,7 @@
                 </StackPanel>
 
                 <TextBlock x:Name="TxtMsg"
-                           Style="{StaticResource Text.Caption}"
+                           Style="{StaticResource Text.Hint}"
                            Margin="4,12,0,0" />
 
                 <Border Style="{StaticResource Card.Field}" Margin="0,20,0,0">

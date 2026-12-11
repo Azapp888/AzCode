@@ -6,21 +6,21 @@ using AzCode.Desktop.Services;
 
 namespace AzCode.Desktop.Pages;
 
-/// <summary>设置页：复刻 Android activity_settings 的分组卡片结构（能力区改为桌面项）。</summary>
-public partial class SettingsPage : UserControl
+/// <summary>设置 → 模型：API Key、Base URL、模型名、温度、步数、系统提示词，外加外观与接入入口。</summary>
+public partial class ModelSettingsView : UserControl, ISettingsSection
 {
     private readonly AppConfig _cfg;
     private readonly SkillStore _skills = new();
 
-    public SettingsPage(AppConfig cfg)
+    public ModelSettingsView(AppConfig cfg)
     {
         _cfg = cfg;
         InitializeComponent();
-        Loaded += (_, _) => RefreshAll();
-        RefreshAll();
+        Loaded += (_, _) => Refresh();
+        Refresh();
     }
 
-    private void RefreshAll()
+    public void Refresh()
     {
         TxtKey.Password = _cfg.DeepSeekApiKey;
         TxtBase.Text = _cfg.DeepSeekBaseUrl;
@@ -53,19 +53,19 @@ public partial class SettingsPage : UserControl
         _cfg.Save();
 
         TxtStatus.Text = $"配置已保存：{AppConfig.ConfigPath}";
-        RefreshAll();
+        Refresh();
     }
 
     private void ThemeLight_Click(object sender, RoutedEventArgs e)
     {
         ThemeService.Apply(AppThemeMode.Light);
-        RefreshAll();
+        Refresh();
     }
 
     private void ThemeDark_Click(object sender, RoutedEventArgs e)
     {
         ThemeService.Apply(AppThemeMode.Dark);
-        RefreshAll();
+        Refresh();
     }
 
     private void OpenSkills_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.ShowPage("skills");
