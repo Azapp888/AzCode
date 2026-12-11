@@ -41,7 +41,7 @@
         <Border Grid.Row="2" Margin="16,0,16,0" Style="{StaticResource Card.Group}">
             <Grid>
                 <ListBox x:Name="List"
-                         Style="{StaticResource List.Plain}"
+                         Style="{StaticResource List}"
                          Margin="8"
                          SelectionChanged="List_SelectionChanged">
                     <ListBox.ItemTemplate>
@@ -59,6 +59,8 @@
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
                            TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           MaxWidth="420"
                            Text="还没有记忆。告诉 AzCode 你的习惯或常用信息，它会在这里留一条。"
                            Visibility="Collapsed" />
             </Grid>

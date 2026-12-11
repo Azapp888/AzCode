@@ -4,7 +4,7 @@
 
     <!-- 侧栏最近会话：按更新时间排序，当前项高亮，双击重命名，右键重命名/删除 -->
     <ListBox x:Name="List"
-             Style="{StaticResource List.Plain}"
+             Style="{StaticResource List}"
              Background="Transparent"
              BorderThickness="0"
              SelectionChanged="List_SelectionChanged"

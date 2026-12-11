@@ -10,7 +10,7 @@
             <Border Style="{StaticResource Card.Group}">
                 <StackPanel>
                     <ListBox x:Name="ListProviders"
-                             Style="{StaticResource List.Plain}"
+                             Style="{StaticResource List}"
                              Height="132"
                              Margin="10,10,10,0"
                              SelectionChanged="ListProviders_SelectionChanged"
@@ -113,7 +113,7 @@
             <TextBlock Style="{StaticResource Text.SectionLabel}" Text="思考深度" Margin="4,20,0,8" />
             <Border Style="{StaticResource Card.Group}">
                 <StackPanel Margin="14,12,14,14">
-                    <TextBlock Style="{StaticResource Text.Tiny}"
+                    <TextBlock Style="{StaticResource Text.Tiny}" TextWrapping="Wrap"
                                Text="按厂商翻译：OpenAI 兼容用 reasoning_effort（方舟另加 thinking），Anthropic 用 thinking.budget_tokens，Gemini 用 thinkingConfig。网关不认时自动去参重试。" />
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <RadioButton x:Name="ChipThinkOff" Style="{StaticResource Chip}" GroupName="Think" Tag="off"
@@ -164,7 +164,7 @@
                     Width="160"
                     Content="保存配置"
                     Click="BtnSave_Click" />
-            <TextBlock x:Name="TxtStatus" Style="{StaticResource Text.Hint}" Margin="4,10,0,0" />
+            <TextBlock x:Name="TxtStatus" Style="{StaticResource Text.Hint}" Margin="4,10,0,0" TextWrapping="Wrap" />
 
             <!-- 外观 -->
             <TextBlock Style="{StaticResource Text.SectionLabel}" Text="外观" Margin="4,20,0,8" />
@@ -245,8 +245,8 @@
                 <StackPanel Margin="14,12,14,12">
                     <TextBlock Style="{StaticResource Text.RowTitle}" Text="版本" />
                     <TextBlock x:Name="TxtVersion" Style="{StaticResource Text.Value}" Margin="0,3,0,10" />
-                    <TextBlock Style="{StaticResource Text.Muted}"
-                               Text="AzCode magic 是运行在本机的 Windows 自动化助手：通过 UI Automation 读取窗口与控件树并执行操作，可用命令行完成任务，无需额外权限提升。" />
+                    <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="Wrap"
+                               Text="AzCode magic 是运行在本机的 Windows 自动化助手：通过 UI Automation 读取窗口与控件树并执行操作，可用命令行完成任务。" />
                 </StackPanel>
             </Border>
 
