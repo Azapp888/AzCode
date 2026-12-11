@@ -68,6 +68,45 @@ AzCode Console (.NET/WPF)
 - **内置 impeccable**：首次启动写入「界面打磨」技能，默认启用；移植自 [pbakaus/impeccable](https://github.com/pbakaus/impeccable)（Apache-2.0），按桌面原生场景提炼。
 - **插件市场**：模型可搜索 GitHub 上 star 较多的 Agent 技能仓库，一键安装其中的 `SKILL.md`。
 
+## 本轮能力（Windows 端 1.0.0）
+
+### 运行要求
+
+- 开发：.NET 8 SDK；运行 `bin` 下的 apphost 产物需要 .NET 8 **Desktop Runtime**，若不想装运行时，用自包含发布（见「构建」）。
+- 配置、会话、记忆、附件、日志全部落在 `%APPDATA%\AzCode\`。
+
+### 模型接入（多厂商 / 多账号 / 思考深度）
+
+- 三类协议适配器，按账号类型路由：**OpenAI 兼容**（DeepSeek、豆包方舟、SiliconFlow、Moonshot、vLLM / LM Studio、任意 baseUrl）、**Anthropic messages**、**Gemini generateContent**。
+- 多账号并存：新增（内置常见厂商预设）/ 编辑 / 启用停用 / 删除；密钥只写本机 `config.json`，旧版只有 DeepSeek 字段的配置会自动迁移成一个账号并双向镜像。
+- 模型选择：手填、`/models` 拉取、预设；聊天页模型芯片按「账号 → 模型」两级菜单切换并持久化，重启保留。
+- 思考深度四档（关闭 / 快速 / 标准 / 深度）按厂商翻译：OpenAI 兼容用 `reasoning_effort`（方舟再加 `thinking.type`）、Anthropic 用 `thinking.budget_tokens`、Gemini 用 `thinkingConfig.thinkingBudget`；网关返回 400/422 时自动去参重试一次，不中断任务。
+- 流式：SSE 增量（含 `tool_calls` 分片聚合）驱动聊天页打字机效果，失败回退非流式。
+
+### 会话与长期记忆
+
+- 会话库 `%APPDATA%\AzCode\sessions`：每会话一个 JSON，新建 / 切换 / 重命名 / 删除 / 按首条消息自动标题；旧 `conversation.json` 首次启动自动迁移并保留 `.migrated` 备份。
+- 长上下文超过阈值时折叠成一条摘要 `system` 消息（只压一次，保留最近若干轮原文，切点对齐 user 消息以免拆散工具调用）。
+- 四类长期记忆（敏感信息 / 使用习惯 / 技能方法 / 个性化）CRUD，通过运行时上下文注入；内容不变不重复追加，保护前缀缓存。
+
+### 附件与多模态
+
+- 拖放、文件选择、`Ctrl+V` 粘贴截图；附件以缩略图/类型角标胶囊展示，可单个移除。
+- 正文抽取：docx / xlsx / pptx（`ZipArchive` + `XDocument`）、PDF（PdfPig）、纯文本与常见代码后缀；超长截断并标注。
+- 图片走 `image` 内容块、音频走 `audio` 内容块；模型不支持时降级为文字说明并提示，不静默丢附件。
+
+### 原生工具清单
+
+通过 `IAgentToolModule` 反射注册，声明顺序固定（保护提示词前缀缓存），描述与参数为中文：
+
+- 原有：`get_screen`、`click`、`type`、`key`、`shell`、`search_plugins`、`install_plugin`、`list_installed_plugins`、`set_plugin_enabled`、`remove_plugin`、`github_*`、`finish`
+- 本轮新增：`scroll`、`drag`、`launch_app`、`list_windows`、`focus_window`、`clipboard_get`、`clipboard_set`、`screenshot`、`wait`
+
+### 悬浮助理与运行日志
+
+- `Ctrl+Alt+Space` 唤出无边框置顶玻璃小窗，输入任务回车即执行，显示流式输出与工具状态，`Esc` 收起，可拖动；热键被占用时只记日志、不影响主窗口。
+- 未捕获异常（AppDomain / TaskScheduler / Dispatcher）与关键路径按天写入 `%APPDATA%\AzCode\logs\azcode-yyyyMMdd.log`，设置 → 日志 可查看尾部、复制、清空、打开目录。
+
 ## 构建
 
 ```powershell

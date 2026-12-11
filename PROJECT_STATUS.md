@@ -178,3 +178,27 @@ Git 仓库：`https://github.com/Azapp888/AzCode`
 - 界面：`MainActivity.kt`、`SettingsActivity.kt`、`ProvidersActivity.kt`、`SkillsActivity.kt`、`GenOfficeActivity.kt`
 - LaTeX/Markdown：`Markdown.kt`、`MaxHeightScrollView.kt`
 - 会话/日志：`SessionStore.kt`、`CrashLog.kt`
+
+---
+
+## 7. Windows 端本轮完成（2026-12-12）
+
+分支 `260912-feat-windows-client`，按功能域分提交（每条都可单独回溯）：
+
+| 域 | 提交 | 主要改动 |
+|----|------|----------|
+| T1 扩展缝 + Win11 外观 | `da3b53c` | 工具模块反射注册、ILlmClient 抽象、ContentPart 多模态块、PromptCache/AppConfig partial 化、设置分节、Mica/Acrylic 外壳、Markdown 渲染 |
+| T2 多模型接入 | `7b66c52` | OpenAI 兼容（含 SSE 流式与工具分片聚合）、Anthropic、Gemini 适配器与路由；多账号管理、模型拉取/测试连接、四档思考深度翻译与去参重试 |
+| T3 会话与记忆 | `ca4e6b0` | 会话库 `%APPDATA%\AzCode\sessions`（每会话一 JSON、自动标题、旧 conversation.json 迁移）、侧栏会话列表、长上下文一次性折叠、四类长期记忆 CRUD 与注入 |
+| T4 附件与多模态 | `ee92093` | 拖放/选择/粘贴截图、缩略图胶囊、docx/xlsx/pptx/pdf/文本抽取、图片音频转多模态块、气泡内附件渲染 |
+| 运行时修复 | `132705d` | 修正 `List.Plain`（TargetType=ListBoxItem）误套 ListBox 导致的启动崩溃 |
+| T5 原生能力 | `d77ccfd` | 滚轮/拖拽/启动应用/窗口枚举聚焦/剪贴板/截图/等待工具；Ctrl+Alt+Space 悬浮助理小窗；运行日志落盘与日志页 |
+
+验证：Release 构建 0 error / 0 warning；通过 `dotnet AzCode.Desktop.dll` 启动正常（热键注册成功）；截图见 `artifacts/verify/01-chat.png`、`02-memory.png`、`03-settings-model.png`、`04-settings-logs.png`。
+
+已知限制：
+- 直接运行 `bin` 下的 apphost 产物需要 .NET 8 **Desktop Runtime**（CI 产物为 win-x64 自包含单文件，不受此限）。
+- 无 OCR、无语音转写；PDF 仅取文本层。
+- Anthropic / Gemini 的真实密钥调用未在本机验证（无密钥），仅按官方协议实现并做了错误提示；OpenAI 兼容路径经真机跑通历史行为。
+- Gemini 工具调用为 functionDeclarations 直译，多轮工具链未实测。
+
