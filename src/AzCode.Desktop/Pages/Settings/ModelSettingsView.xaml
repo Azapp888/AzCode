@@ -5,69 +5,166 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,0,16,16">
         <StackPanel MaxWidth="760" HorizontalAlignment="Left">
 
-            <!-- 模型与密钥 -->
-            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="模型与密钥" />
+            <!-- 厂商账号 -->
+            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="厂商账号" />
             <Border Style="{StaticResource Card.Group}">
                 <StackPanel>
-                    <Grid Margin="14,10,14,4">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="DeepSeek API Key" />
-                        <TextBlock Grid.Row="1"
-                                   Style="{StaticResource Text.Tiny}"
-                                   Margin="0,2,0,8"
-                                   Text="也可用环境变量 AZCODE_DEEPSEEK_API_KEY 提供（优先生效）。" />
-                    </Grid>
-                    <Border Margin="14,0,14,12"
-                            Background="{DynamicResource Surface.Input}"
-                            BorderBrush="{DynamicResource Stroke.Subtle}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource Radius.Input}">
-                        <PasswordBox x:Name="TxtKey"
-                                     Background="Transparent"
-                                     BorderThickness="0"
-                                     Padding="12,9,12,9"
-                                     FontSize="14"
-                                     Foreground="{DynamicResource Text.Primary}" />
-                    </Border>
+                    <ListBox x:Name="ListProviders"
+                             Style="{StaticResource List.Plain}"
+                             Height="132"
+                             Margin="10,10,10,0"
+                             SelectionChanged="ListProviders_SelectionChanged"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,6,2,6">
+                                    <TextBlock Style="{StaticResource Text.RowTitle}" Text="{Binding Name}" />
+                                    <TextBlock Style="{StaticResource Text.Tiny}" Text="{Binding Summary}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                    <StackPanel Margin="14,0,14,12">
-                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="Base URL" Margin="0,0,0,6" />
-                        <TextBox x:Name="TxtBase" Style="{StaticResource Input.Base}" />
+                    <StackPanel Orientation="Horizontal" Margin="10,8,10,12">
+                        <Button Style="{StaticResource Btn.Outline}" Content="新增账号" Click="BtnAdd_Click" />
+                        <Button Style="{StaticResource Btn.Text}" Content="删除" Margin="8,0,0,0" Click="BtnDelete_Click" />
+                        <Button Style="{StaticResource Btn.Text}" Content="测试连接" Margin="8,0,0,0" Click="BtnTest_Click" />
+                        <Button Style="{StaticResource Btn.Text}" Content="拉取模型" Margin="8,0,0,0" Click="BtnFetchModels_Click" />
                     </StackPanel>
 
-                    <Grid Margin="14,0,14,12">
+                    <Border Height="1" Margin="14,0,14,0" Background="{DynamicResource Stroke.Divider}" />
+
+                    <Grid Margin="14,12,14,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="账号名称" Margin="0,0,0,6" />
+                            <TextBox x:Name="TxtName" Style="{StaticResource Input.Base}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="启用" Margin="0,0,0,6" />
+                            <ToggleButton x:Name="ChipEnabled" Style="{StaticResource Chip}" Content="启用" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Margin="14,12,14,0">
+                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="协议类型" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="ChipOpenAi" Style="{StaticResource Chip}" GroupName="Kind" Tag="openai"
+                                         Content="OpenAI 兼容" Checked="Kind_Checked" />
+                            <RadioButton x:Name="ChipAnthropic" Style="{StaticResource Chip}" GroupName="Kind" Tag="anthropic"
+                                         Content="Anthropic" Margin="8,0,0,0" Checked="Kind_Checked" />
+                            <RadioButton x:Name="ChipGemini" Style="{StaticResource Chip}" GroupName="Kind" Tag="gemini"
+                                         Content="Gemini" Margin="8,0,0,0" Checked="Kind_Checked" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Margin="14,12,14,0">
+                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="Base URL" Margin="0,0,0,6" />
+                        <TextBox x:Name="TxtBase" Style="{StaticResource Input.Base}" />
+                        <TextBlock x:Name="TxtBaseHint" Style="{StaticResource Text.Tiny}" Margin="0,6,0,0"
+                                   Text="OpenAI 兼容填到 /v1；Anthropic 与 Gemini 填服务根地址即可。" />
+                    </StackPanel>
+
+                    <StackPanel Margin="14,12,14,0">
+                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="API Key" Margin="0,0,0,6" />
+                        <Border Background="{DynamicResource Surface.Input}"
+                                BorderBrush="{DynamicResource Stroke.Subtle}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource Radius.Input}">
+                            <PasswordBox x:Name="TxtKey"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="12,9,12,9"
+                                         FontSize="14"
+                                         Foreground="{DynamicResource Text.Primary}" />
+                        </Border>
+                        <TextBlock Style="{StaticResource Text.Tiny}" Margin="0,6,0,0"
+                                   Text="密钥只写入本机 %APPDATA%\AzCode\config.json。" />
+                    </StackPanel>
+
+                    <Grid Margin="14,12,14,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="模型名" Margin="0,0,0,6" />
-                            <TextBox x:Name="TxtModel" Style="{StaticResource Input.Base}" />
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="模型" Margin="0,0,0,6" />
+                            <ComboBox x:Name="ComboModels" Height="36" SelectionChanged="ComboModels_SelectionChanged" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="温度" Margin="0,0,0,6" />
-                            <TextBox x:Name="TxtTemp" Style="{StaticResource Input.Base}" />
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="或手填模型名" Margin="0,0,0,6" />
+                            <TextBox x:Name="TxtModel" Style="{StaticResource Input.Base}" />
                         </StackPanel>
                     </Grid>
 
-                    <StackPanel Margin="14,0,14,12">
-                        <TextBlock Style="{StaticResource Text.RowTitle}" Text="最大步数（0 表示无限）" Margin="0,0,0,6" />
-                        <TextBox x:Name="TxtMaxSteps" Style="{StaticResource Input.Base}" Width="120" HorizontalAlignment="Left" />
+                    <StackPanel Orientation="Horizontal" Margin="14,14,14,14">
+                        <Button Style="{StaticResource Btn.Primary}" Content="保存账号" Width="140" Click="BtnSaveAccount_Click" />
+                        <Button Style="{StaticResource Btn.Text}" Content="设为当前账号" Margin="10,0,0,0" Click="BtnActivate_Click" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
 
-                    <StackPanel Margin="14,0,14,14">
+            <!-- 思考深度 -->
+            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="思考深度" Margin="4,20,0,8" />
+            <Border Style="{StaticResource Card.Group}">
+                <StackPanel Margin="14,12,14,14">
+                    <TextBlock Style="{StaticResource Text.Tiny}"
+                               Text="按厂商翻译：OpenAI 兼容用 reasoning_effort（方舟另加 thinking），Anthropic 用 thinking.budget_tokens，Gemini 用 thinkingConfig。网关不认时自动去参重试。" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <RadioButton x:Name="ChipThinkOff" Style="{StaticResource Chip}" GroupName="Think" Tag="off"
+                                     Content="关闭" Checked="Thinking_Checked" />
+                        <RadioButton x:Name="ChipThinkFast" Style="{StaticResource Chip}" GroupName="Think" Tag="fast"
+                                     Content="快速" Margin="8,0,0,0" Checked="Thinking_Checked" />
+                        <RadioButton x:Name="ChipThinkStandard" Style="{StaticResource Chip}" GroupName="Think" Tag="standard"
+                                     Content="标准" Margin="8,0,0,0" Checked="Thinking_Checked" />
+                        <RadioButton x:Name="ChipThinkDeep" Style="{StaticResource Chip}" GroupName="Think" Tag="deep"
+                                     Content="深度" Margin="8,0,0,0" Checked="Thinking_Checked" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 对话参数 -->
+            <TextBlock Style="{StaticResource Text.SectionLabel}" Text="对话参数" Margin="4,20,0,8" />
+            <Border Style="{StaticResource Card.Group}">
+                <StackPanel>
+                    <Grid Margin="14,12,14,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="温度" Margin="0,0,0,6" />
+                            <TextBox x:Name="TxtTemp" Style="{StaticResource Input.Base}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource Text.RowTitle}" Text="最大步数（0 表示无限）" Margin="0,0,0,6" />
+                            <TextBox x:Name="TxtMaxSteps" Style="{StaticResource Input.Base}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Margin="14,12,14,14">
                         <TextBlock Style="{StaticResource Text.RowTitle}" Text="系统提示词" Margin="0,0,0,6" />
-                        <TextBlock Style="{StaticResource Text.Tiny}"
-                                   Margin="0,0,0,8"
+                        <TextBlock Style="{StaticResource Text.Tiny}" Margin="0,0,0,8"
                                    Text="留空使用内置默认提示词；可在此自定义 Agent 的角色与行为。" />
                         <TextBox x:Name="TxtPrompt" Style="{StaticResource Input.Multiline}" MinHeight="96" />
                     </StackPanel>
                 </StackPanel>
             </Border>
+
+            <Button x:Name="BtnSave"
+                    Style="{StaticResource Btn.Primary}"
+                    Margin="0,16,0,0"
+                    HorizontalAlignment="Left"
+                    Width="160"
+                    Content="保存配置"
+                    Click="BtnSave_Click" />
+            <TextBlock x:Name="TxtStatus" Style="{StaticResource Text.Hint}" Margin="4,10,0,0" />
 
             <!-- 外观 -->
             <TextBlock Style="{StaticResource Text.SectionLabel}" Text="外观" Margin="4,20,0,8" />
@@ -98,7 +195,6 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Viewbox Width="20" Height="20" VerticalAlignment="Center">
                                 <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Skill}" Fill="{DynamicResource Brand.Primary}" />
@@ -107,9 +203,8 @@
                                 <TextBlock Style="{StaticResource Text.RowTitle}" Text="技能管理" />
                                 <TextBlock x:Name="TxtSkillsValue" Style="{StaticResource Text.Value}" Margin="0,2,0,0" />
                             </StackPanel>
-                            <Path Grid.Column="3"
-                                  Width="16"
-                                  Height="16"
+                            <Path Grid.Column="2"
+                                  Width="16" Height="16"
                                   VerticalAlignment="Center"
                                   Stretch="Uniform"
                                   Data="{StaticResource Icon.ChevronRight}"
@@ -125,7 +220,6 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Viewbox Width="20" Height="20" VerticalAlignment="Center">
                                 <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Code}" Fill="{DynamicResource Brand.Primary}" />
@@ -134,9 +228,8 @@
                                 <TextBlock Style="{StaticResource Text.RowTitle}" Text="GitHub 接入" />
                                 <TextBlock x:Name="TxtGithubValue" Style="{StaticResource Text.Value}" Margin="0,2,0,0" />
                             </StackPanel>
-                            <Path Grid.Column="3"
-                                  Width="16"
-                                  Height="16"
+                            <Path Grid.Column="2"
+                                  Width="16" Height="16"
                                   VerticalAlignment="Center"
                                   Stretch="Uniform"
                                   Data="{StaticResource Icon.ChevronRight}"
@@ -146,18 +239,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- 保存 -->
-            <Button x:Name="BtnSave"
-                    Style="{StaticResource Btn.Primary}"
-                    Margin="0,20,0,0"
-                    HorizontalAlignment="Left"
-                    Width="160"
-                    Content="保存配置"
-                    Click="BtnSave_Click" />
-            <TextBlock x:Name="TxtStatus"
-                       Style="{StaticResource Text.Hint}"
-                       Margin="4,10,0,0" />
-
             <!-- 关于 -->
             <TextBlock Style="{StaticResource Text.SectionLabel}" Text="关于" Margin="4,24,0,8" />
             <Border Style="{StaticResource Card.Group}">
@@ -165,7 +246,7 @@
                     <TextBlock Style="{StaticResource Text.RowTitle}" Text="版本" />
                     <TextBlock x:Name="TxtVersion" Style="{StaticResource Text.Value}" Margin="0,3,0,10" />
                     <TextBlock Style="{StaticResource Text.Muted}"
-                               Text="AzCode magic 是运行在本机的 Windows 自动化助手：通过 UI Automation 读取窗口与控件树并执行操作，可用命令行完成任务，无需额外权限提升。遇到问题请先到「设置 → 接入与扩展」检查状态。" />
+                               Text="AzCode magic 是运行在本机的 Windows 自动化助手：通过 UI Automation 读取窗口与控件树并执行操作，可用命令行完成任务，无需额外权限提升。" />
                 </StackPanel>
             </Border>
 

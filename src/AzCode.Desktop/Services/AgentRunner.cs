@@ -45,7 +45,12 @@ public sealed class AgentRunner
                 Log?.Invoke($"[step {step}/{limit}] 请求模型…");
                 UiEvent?.Invoke(new AgentUiEvent(AgentUiKind.Typing, ""));
 
-                var msg = await _llm.ChatAsync(_cfg, messages, Tools, null, ct);
+                var msg = await _llm.ChatAsync(
+                    _cfg,
+                    messages,
+                    Tools,
+                    delta => UiEvent?.Invoke(new AgentUiEvent(AgentUiKind.AssistantDelta, delta)),
+                    ct);
                 messages.Add(msg);
 
                 if (!string.IsNullOrWhiteSpace(msg.Content))

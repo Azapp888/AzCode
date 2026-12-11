@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using AzCode.Desktop.Models;
 using AzCode.Desktop.Services;
 
@@ -39,6 +41,11 @@ public partial class ChatPage : UserControl
     private AgentRunner? _runner;
     private CancellationTokenSource? _cts;
     private ChatItem? _typing;
+
+    // 流式输出：按 80ms 节流刷新气泡，避免逐 token 重排 Markdown
+    private readonly StringBuilder _streamBuffer = new();
+    private ChatItem? _stream;
+    private DispatcherTimer? _streamTimer;
 
     public ChatPage(AppConfig cfg)
     {
@@ -141,9 +148,9 @@ public partial class ChatPage : UserControl
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(_cfg.EffectiveApiKey))
+        if (!_cfg.HasApiKey)
         {
-            Add(new ChatItem { Kind = ChatKind.Error, Text = "未配置 DeepSeek API Key，请先在「设置」中填写。" });
+            Add(new ChatItem { Kind = ChatKind.Error, Text = "未配置模型 API Key，请先在「设置 → 模型」中填写。" });
             return;
         }
 
@@ -174,6 +181,7 @@ public partial class ChatPage : UserControl
             _runner = null;
             _cts?.Dispose();
             _cts = null;
+            EndStream("");
             RemoveTyping();
             SetRunning(false);
         }
@@ -187,9 +195,14 @@ public partial class ChatPage : UserControl
                 ShowTyping();
                 break;
 
+            case AgentUiKind.AssistantDelta:
+                AppendStream(ev.Text);
+                break;
+
             case AgentUiKind.Assistant:
                 RemoveTyping();
-                Add(new ChatItem { Kind = ChatKind.Assistant, Text = ev.Text });
+                if (_stream is null) Add(new ChatItem { Kind = ChatKind.Assistant, Text = ev.Text });
+                else EndStream(ev.Text);
                 break;
 
             case AgentUiKind.System:
@@ -255,8 +268,47 @@ public partial class ChatPage : UserControl
         }
     }
 
-    private void ShowTyping()
+    /// <summary>接收流式增量：先攒在缓冲里，定时器节流刷新到同一个气泡。</summary>
+    private void AppendStream(string delta)
     {
+        if (delta.Length == 0) return;
+        _streamBuffer.Append(delta);
+
+        if (_streamTimer is not null) return;
+        _streamTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+        _streamTimer.Tick += (_, _) => FlushStream();
+        _streamTimer.Start();
+    }
+
+    private void FlushStream()
+    {
+        if (_streamBuffer.Length == 0) return;
+        RemoveTyping();
+
+        if (_stream is null)
+        {
+            _stream = new ChatItem { Kind = ChatKind.Assistant, Text = "" };
+            _items.Add(_stream);
+        }
+
+        _stream.Text += _streamBuffer.ToString();
+        _streamBuffer.Clear();
+        ScrollToEnd();
+    }
+
+    /// <summary>流结束：停表、补最后一次增量，并用完整文本校准（防止增量丢包）。</summary>
+    private void EndStream(string finalText)
+    {
+        _streamTimer?.Stop();
+        _streamTimer = null;
+        FlushStream();
+
+        if (_stream is null) return;
+        if (!string.IsNullOrWhiteSpace(finalText)) _stream.Text = finalText;
+        _stream = null;
+    }
+
+    private void ShowTyping()    {
         if (_typing is not null) return;
         _typing = new ChatItem { Kind = ChatKind.Typing };
         _items.Add(_typing);

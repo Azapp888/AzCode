@@ -2,11 +2,11 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- 模型选择入口：现在只显示当前模型并跳到设置；providers 域接管后在此弹出选择器 -->
+    <!-- 模型选择入口：点开列出当前账号的模型、切换账号与思考深度 -->
     <ToggleButton x:Name="Btn"
                   Style="{StaticResource Chip}"
                   Click="Btn_Click"
-                  ToolTip="选择模型">
+                  ToolTip="选择模型 / 账号 / 思考深度">
         <StackPanel Orientation="Horizontal">
             <Viewbox Width="13" Height="13" VerticalAlignment="Center">
                 <Path Data="{StaticResource Icon.Model}"
@@ -16,6 +16,8 @@
             <TextBlock x:Name="Txt"
                        Text="未配置模型"
                        FontSize="13"
+                       MaxWidth="190"
+                       TextTrimming="CharacterEllipsis"
                        Margin="6,0,0,0"
                        VerticalAlignment="Center" />
         </StackPanel>

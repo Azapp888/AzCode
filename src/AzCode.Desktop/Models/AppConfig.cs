@@ -54,24 +54,29 @@ public sealed partial class AppConfig
 
     public static AppConfig Load()
     {
+        AppConfig cfg;
         try
         {
-            if (File.Exists(ConfigPath))
-            {
-                return JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(ConfigPath), Options)
-                       ?? new AppConfig();
-            }
+            cfg = File.Exists(ConfigPath)
+                ? JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(ConfigPath), Options) ?? new AppConfig()
+                : new AppConfig();
         }
         catch
         {
             // 配置损坏时回退默认值，不阻断启动
+            cfg = new AppConfig();
         }
-        return new AppConfig();
+
+        // 补齐厂商账号列表（旧 config.json 只有 DeepSeek 字段时合成 Legacy 账号）
+        cfg.EnsureProviders();
+        return cfg;
     }
 
     public void Save()
     {
         Directory.CreateDirectory(ConfigDir);
+        // Legacy 账号写回 DeepSeek 三件套，保证旧版本/旧代码路径仍能读到
+        SyncLegacyProviders();
         File.WriteAllText(ConfigPath, JsonSerializer.Serialize(this, Options));
     }
 }

@@ -21,6 +21,7 @@ public enum ChatKind
 public enum AgentUiKind
 {
     Typing,
+    AssistantDelta,
     Assistant,
     System,
     Error,
@@ -35,8 +36,21 @@ public sealed class ChatItem : INotifyPropertyChanged
 {
     public ChatKind Kind { get; init; }
 
-    /// <summary>正文；工具卡时表示调用参数。</summary>
-    public string Text { get; init; } = "";
+    private string _text = "";
+
+    /// <summary>正文；工具卡时表示调用参数。流式输出会持续改写，Document 随之失效重渲染。</summary>
+    public string Text
+    {
+        get => _text;
+        set
+        {
+            if (_text == value) return;
+            _text = value;
+            _document = null;
+            OnChanged();
+            OnChanged(nameof(Document));
+        }
+    }
 
     public string? ToolName { get; init; }
 
