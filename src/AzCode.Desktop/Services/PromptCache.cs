@@ -70,15 +70,23 @@ public static partial class PromptCache
         return found;
     }
 
-    /// <summary>按缓存稳定规则拼装本次请求消息。</summary>
-    public static List<ChatMessage> Assemble(AppConfig cfg, List<ChatMessage> history, string userContent)
+    /// <summary>按缓存稳定规则拼装本次请求消息。附件只挂在本次 user 消息上，不污染历史前缀。</summary>
+    public static List<ChatMessage> Assemble(
+        AppConfig cfg,
+        List<ChatMessage> history,
+        string userContent,
+        IReadOnlyList<ContentPart>? userParts = null)
     {
         var runtime = RuntimeContext();
         var messages = new List<ChatMessage> { new() { Role = "system", Content = StablePrefix(cfg) } };
         messages.AddRange(history);
         if (LatestRuntime(history) != runtime)
             messages.Add(new ChatMessage { Role = "system", Content = runtime });
-        messages.Add(new ChatMessage { Role = "user", Content = userContent });
+
+        messages.Add(userParts is { Count: > 0 }
+            ? new ChatMessage { Role = "user", Content = userContent, ContentParts = userParts.ToList() }
+            : new ChatMessage { Role = "user", Content = userContent });
+
         return messages;
     }
 }

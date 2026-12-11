@@ -39,6 +39,34 @@
                                 CornerRadii="{DynamicResource Radii.BubbleUser}"
                                 Padding="{DynamicResource Pad.Bubble}">
                 <StackPanel>
+                    <!-- 附件：图片显示缩略图，其它显示类型角标 -->
+                    <ItemsControl ItemsSource="{Binding Attachments}" Margin="0,0,0,2">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="56"
+                                        Height="56"
+                                        CornerRadius="8"
+                                        Margin="0,0,6,6"
+                                        Background="#33000000"
+                                        ClipToBounds="True"
+                                        ToolTip="{Binding Name}">
+                                    <Grid>
+                                        <TextBlock Text="{Binding IconLabel}"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brand.OnPrimaryMuted}" />
+                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <TextBlock x:Name="Note"
                                Style="{StaticResource Text.Tiny}"
                                Foreground="{DynamicResource Brand.OnPrimaryMuted}"

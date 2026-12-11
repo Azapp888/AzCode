@@ -57,6 +57,9 @@ public sealed class ChatItem : INotifyPropertyChanged
     /// <summary>附件名等次要说明文字；空字符串表示不显示。</summary>
     public string Note { get; init; } = "";
 
+    /// <summary>本条消息携带的附件（气泡里渲染缩略图/文件卡）。</summary>
+    public IReadOnlyList<AttachmentItem> Attachments { get; init; } = Array.Empty<AttachmentItem>();
+
     private FlowDocument? _document;
 
     /// <summary>助手消息的 Markdown 渲染结果（首次绑定时解析一次）。</summary>

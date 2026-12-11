@@ -28,12 +28,12 @@ public sealed class AgentRunner
         _cfg = cfg;
     }
 
-    public async Task RunAsync(string task, CancellationToken ct)
+    public async Task RunAsync(string task, CancellationToken ct, IReadOnlyList<ContentPart>? userParts = null)
     {
         // 前缀稳定：第 0 条 system 为稳定人设，技能/插件/记忆等运行时上下文仅在变化时
         // 追加到历史末尾；历史 append-only，从而最大化提供商前缀缓存命中率。
         var history = ConversationStore.Load();
-        var messages = PromptCache.Assemble(_cfg, history, task);
+        var messages = PromptCache.Assemble(_cfg, history, task, userParts);
         var ctx = new ToolContext { Config = _cfg, Skills = new SkillStore() };
 
         try

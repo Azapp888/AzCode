@@ -167,9 +167,14 @@ public sealed class GeminiClient : ILlmClient
     private static JsonArray UserParts(ChatMessage message)
     {
         var parts = new JsonArray();
+
+        // 正文先落一个 text part：带图片时也不能丢提示词。
+        if (!string.IsNullOrWhiteSpace(message.Content))
+            parts.Add(new JsonObject { ["text"] = message.Content });
+
         if (message.ContentParts is not { Count: > 0 })
         {
-            parts.Add(new JsonObject { ["text"] = message.Content ?? "" });
+            if (parts.Count == 0) parts.Add(new JsonObject { ["text"] = "" });
             return parts;
         }
 
@@ -177,7 +182,8 @@ public sealed class GeminiClient : ILlmClient
         {
             if (part.IsText)
             {
-                parts.Add(new JsonObject { ["text"] = part.Text ?? "" });
+                if (!string.IsNullOrWhiteSpace(part.Text))
+                    parts.Add(new JsonObject { ["text"] = part.Text });
             }
             else if (DataUrl.TryParse(part.Url, out var mime, out var data))
             {

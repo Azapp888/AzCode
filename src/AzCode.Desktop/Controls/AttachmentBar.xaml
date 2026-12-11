@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- 附件条占位：多模态/附件域接管后在这里渲染缩略图胶囊与文件类型图标 -->
+    <!-- 附件条：左侧按钮选文件，右侧是已选附件的胶囊（缩略图/类型角标 + 名称 + 移除） -->
     <StackPanel Orientation="Horizontal">
         <Button x:Name="BtnAttach"
                 Style="{StaticResource Btn.Circle}"
@@ -10,15 +10,57 @@
                 Height="30"
                 Padding="8"
                 Click="BtnAttach_Click"
-                ToolTip="添加附件（即将上线）">
+                ToolTip="添加附件：图片 / 音频 / PDF / Word / Excel / PPT / 文本代码">
             <Viewbox Width="15" Height="15">
                 <Path Style="{StaticResource Icon.Muted}" Data="{StaticResource Icon.Attach}" />
             </Viewbox>
         </Button>
-        <TextBlock x:Name="TxtHint"
-                   Style="{StaticResource Text.Tiny}"
-                   Text="附件即将上线"
-                   Margin="8,0,0,0"
-                   VerticalAlignment="Center" />
+
+        <ItemsControl x:Name="Chips" Margin="8,0,0,0" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="{DynamicResource Surface.Attach}"
+                            BorderBrush="{DynamicResource Stroke.Subtle}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Radius.Chip}"
+                            Padding="5,3,3,3"
+                            Margin="0,0,6,0"
+                            ToolTip="{Binding DetailLabel}">
+                        <StackPanel Orientation="Horizontal">
+                            <Grid Width="22" Height="22">
+                                <TextBlock Text="{Binding IconLabel}"
+                                           FontSize="8"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text.Caption}" />
+                                <Border CornerRadius="4" ClipToBounds="True">
+                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding Name}"
+                                       FontSize="12"
+                                       MaxWidth="110"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="6,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Text.Secondary}" />
+                            <Button Content="×"
+                                    Style="{StaticResource Btn.Text}"
+                                    FontSize="12"
+                                    Padding="5,0,5,0"
+                                    Margin="2,0,0,0"
+                                    Tag="{Binding}"
+                                    Click="Remove_Click"
+                                    ToolTip="移除这个附件" />
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </StackPanel>
 </UserControl>

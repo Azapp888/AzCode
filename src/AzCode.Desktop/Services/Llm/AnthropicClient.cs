@@ -147,10 +147,15 @@ public sealed class AnthropicClient : ILlmClient
     private static JsonArray UserBlocks(ChatMessage message)
     {
         var blocks = new JsonArray();
+
+        // 正文先落一个 text 块：即使同时带图片，也不能丢提示词。
+        if (!string.IsNullOrWhiteSpace(message.Content))
+            blocks.Add(new JsonObject { ["type"] = "text", ["text"] = message.Content });
+
         var parts = message.ContentParts;
         if (parts is not { Count: > 0 })
         {
-            blocks.Add(new JsonObject { ["type"] = "text", ["text"] = message.Content ?? "" });
+            if (blocks.Count == 0) blocks.Add(new JsonObject { ["type"] = "text", ["text"] = "" });
             return blocks;
         }
 
@@ -172,7 +177,8 @@ public sealed class AnthropicClient : ILlmClient
                     break;
 
                 case ContentPart.TextType:
-                    blocks.Add(new JsonObject { ["type"] = "text", ["text"] = part.Text ?? "" });
+                    if (!string.IsNullOrWhiteSpace(part.Text))
+                        blocks.Add(new JsonObject { ["type"] = "text", ["text"] = part.Text });
                     break;
 
                 default:
@@ -185,8 +191,6 @@ public sealed class AnthropicClient : ILlmClient
             }
         }
 
-        if (blocks.Count == 0 && !string.IsNullOrWhiteSpace(message.Content))
-            blocks.Add(new JsonObject { ["type"] = "text", ["text"] = message.Content });
         return blocks;
     }
 

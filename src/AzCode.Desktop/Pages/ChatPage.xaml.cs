@@ -56,6 +56,8 @@ public partial class ChatPage : UserControl
         ModelChip.Clicked += () => (Window.GetWindow(this) as MainWindow)?.ShowSettings();
         // 设置页改完模型后切回对话页要同步 chip 文案。
         Loaded += (_, _) => ModelChip.SetModel(_cfg.Model);
+        // 附件解析失败/不支持时用系统气泡提示，不静默丢附件。
+        AttachBar.Notice += text => Add(new ChatItem { Kind = ChatKind.System, Text = text });
         LoadHistory();
     }
 
@@ -132,9 +134,12 @@ public partial class ChatPage : UserControl
         if (_runner is not null) return;
 
         var task = TxtTask.Text.Trim();
-        if (task.Length == 0)
+        var (files, parts, suffix) = AttachBar.Collect();
+        var prompt = task + suffix;
+
+        if (prompt.Trim().Length == 0 && parts.Count == 0)
         {
-            Add(new ChatItem { Kind = ChatKind.System, Text = "请输入任务描述。" });
+            Add(new ChatItem { Kind = ChatKind.System, Text = "请输入任务描述，或先添加附件。" });
             return;
         }
 
@@ -146,7 +151,13 @@ public partial class ChatPage : UserControl
 
         TxtTask.Clear();
         RemoveWelcome();
-        Add(new ChatItem { Kind = ChatKind.User, Text = task });
+        Add(new ChatItem
+        {
+            Kind = ChatKind.User,
+            Text = task.Length > 0 ? task : "（附件）",
+            Note = files.Count > 0 ? $"{files.Count} 个附件" : "",
+            Attachments = files,
+        });
 
         _cts = new CancellationTokenSource();
         _runner = new AgentRunner(_cfg);
@@ -155,7 +166,7 @@ public partial class ChatPage : UserControl
 
         try
         {
-            await _runner.RunAsync(task, _cts.Token);
+            await _runner.RunAsync(prompt.Trim(), _cts.Token, parts.Count > 0 ? parts : null);
         }
         catch (OperationCanceledException)
         {
