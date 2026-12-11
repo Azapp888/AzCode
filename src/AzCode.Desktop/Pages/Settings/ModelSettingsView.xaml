@@ -71,17 +71,30 @@
 
                     <StackPanel Margin="14,12,14,0">
                         <TextBlock Style="{StaticResource Text.RowTitle}" Text="API Key" Margin="0,0,0,6" />
-                        <Border Background="{DynamicResource Surface.Input}"
-                                BorderBrush="{DynamicResource Stroke.Subtle}"
-                                BorderThickness="1"
-                                CornerRadius="{DynamicResource Radius.Input}">
-                            <PasswordBox x:Name="TxtKey"
-                                         Background="Transparent"
-                                         BorderThickness="0"
-                                         Padding="12,9,12,9"
-                                         FontSize="14"
-                                         Foreground="{DynamicResource Text.Primary}" />
-                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource Surface.Input}"
+                                    BorderBrush="{DynamicResource Stroke.Subtle}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource Radius.Input}">
+                                <PasswordBox x:Name="TxtKey"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Padding="12,9,12,9"
+                                             FontSize="14"
+                                             Foreground="{DynamicResource Text.Primary}" />
+                            </Border>
+                            <ToggleButton Grid.Column="1"
+                                          x:Name="ChipKeyShow"
+                                          Style="{StaticResource Chip}"
+                                          Content="显示"
+                                          Margin="8,0,0,0"
+                                          Click="KeyShow_Click"
+                                          ToolTip="明文显示 API Key，方便核对" />
+                        </Grid>
                         <TextBlock Style="{StaticResource Text.Tiny}" Margin="0,6,0,0"
                                    Text="密钥只写入本机 %APPDATA%\AzCode\config.json。" />
                     </StackPanel>

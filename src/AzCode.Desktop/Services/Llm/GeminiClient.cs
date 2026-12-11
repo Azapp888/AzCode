@@ -14,7 +14,15 @@ public sealed class GeminiClient : ILlmClient
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
 
-    public async Task<ChatMessage> ChatAsync(
+    public Task<ChatMessage> ChatAsync(
+        AppConfig cfg,
+        List<ChatMessage> messages,
+        JsonArray tools,
+        Action<string>? onDelta,
+        CancellationToken ct) =>
+        LlmFallback.StreamOrOnceAsync(onDelta, send => SendAsync(cfg, messages, tools, send, ct), ct);
+
+    private static async Task<ChatMessage> SendAsync(
         AppConfig cfg,
         List<ChatMessage> messages,
         JsonArray tools,
@@ -29,11 +37,42 @@ public sealed class GeminiClient : ILlmClient
         {
             return await RunAsync(cfg, provider, messages, tools, onDelta, withThinking: true, ct);
         }
-        catch (LlmException ex) when (ex.StatusCode is 400 or 422)
+        catch (LlmException ex) when (ex.StatusCode is 400 or 422 && ThinkingParams.RejectsThinking(provider, ex.Message))
         {
-            // 老模型不支持 thinkingConfig：去掉再试一次，避免整个任务中断。
-            return await RunAsync(cfg, provider, messages, tools, onDelta, withThinking: false, ct);
+            // 老模型不支持 thinkingConfig：去掉再试一次。
+            try
+            {
+                return await RunAsync(cfg, provider, messages, tools, onDelta, withThinking: false, ct);
+            }
+            catch (LlmException again) when (again.StatusCode is 400 or 422 && tools.Count > 0)
+            {
+                return await WithoutToolsAsync(cfg, provider, messages, onDelta, ct);
+            }
         }
+        catch (LlmException ex) when (ex.StatusCode is 400 or 422 && tools.Count > 0 && LooksLikeToolRejection(ex.Message))
+        {
+            // 该模型不支持 functionDeclarations：退回纯文本对话并明确提示，别让任务卡死。
+            return await WithoutToolsAsync(cfg, provider, messages, onDelta, ct);
+        }
+    }
+
+    private static async Task<ChatMessage> WithoutToolsAsync(
+        AppConfig cfg,
+        ProviderAccount provider,
+        List<ChatMessage> messages,
+        Action<string>? onDelta,
+        CancellationToken ct)
+    {
+        var reply = await RunAsync(cfg, provider, messages, new JsonArray(), onDelta, withThinking: false, ct);
+        var notice = "（当前 Gemini 模型不支持工具调用，已按纯文本对话处理，无法执行本机操作）";
+        reply.Content = string.IsNullOrWhiteSpace(reply.Content) ? notice : $"{notice}\n\n{reply.Content}";
+        return reply;
+    }
+
+    private static bool LooksLikeToolRejection(string message)
+    {
+        string[] keys = { "tool", "function", "declaration", "unsupported", "not supported", "unknown field" };
+        return keys.Any(k => message.Contains(k, StringComparison.OrdinalIgnoreCase));
     }
 
     private static async Task<ChatMessage> RunAsync(

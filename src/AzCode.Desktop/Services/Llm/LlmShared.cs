@@ -1,4 +1,6 @@
+using System.Net.Http;
 using System.Text.Json.Nodes;
+using AzCode.Desktop.Models;
 
 namespace AzCode.Desktop.Services.Llm;
 
@@ -46,6 +48,66 @@ public static class LlmErrors
 
         return text.Length <= 300 ? text : text[..300] + "…";
     }
+
+    /// <summary>把传输层异常也翻成中文，界面上直接可读。</summary>
+    public static string Friendly(Exception ex) => ex switch
+    {
+        LlmException => ex.Message,
+        HttpRequestException => "无法连接模型服务：请检查 Base URL、网络或代理设置。",
+        TaskCanceledException => "请求模型服务超时：可稍后重试，或把思考深度调低。",
+        _ => ex.Message,
+    };
+}
+
+/// <summary>
+/// 流式容错：SSE 失败且尚未吐出任何增量时，回退一次非流式请求。
+/// 已经出现增量的情况不复用，避免正文重复半截。
+/// </summary>
+public static class LlmFallback
+{
+    public static async Task<ChatMessage> StreamOrOnceAsync(
+        Action<string>? onDelta,
+        Func<Action<string>?, Task<ChatMessage>> run,
+        CancellationToken ct)
+    {
+        try
+        {
+            if (onDelta is null) return await run(null);
+
+            var emitted = false;
+            try
+            {
+                return await run(delta =>
+                {
+                    emitted = true;
+                    onDelta(delta);
+                });
+            }
+            catch (Exception ex) when (!emitted && IsRecoverable(ex, ct))
+            {
+                // ponytail: 只认「流式不被支持」这类失败；鉴权/限流错误重试无意义，直接抛。
+                return await run(null);
+            }
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new LlmException(0, LlmErrors.Friendly(ex));
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            throw new LlmException(0, LlmErrors.Friendly(ex));
+        }
+    }
+
+    private static bool IsRecoverable(Exception ex, CancellationToken ct) => ex switch
+    {
+        OperationCanceledException => false,
+        LlmException { StatusCode: 401 or 403 or 429 } => false,
+        // 400/422 说明请求体本身被拒（参数方言/多模态），重发同样内容无意义；
+        // 只有明确抱怨 stream 时才值得按非流式再试一次。
+        LlmException { StatusCode: 400 or 422 } e => e.Message.Contains("stream", StringComparison.OrdinalIgnoreCase),
+        _ => !ct.IsCancellationRequested,
+    };
 }
 
 /// <summary>data: URL 拆解（附件域把图片/音频编码成 data URL，各家协议要 base64 + mime）。</summary>

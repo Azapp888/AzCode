@@ -21,7 +21,15 @@ public sealed class OpenAiCompatClient : ILlmClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public async Task<ChatMessage> ChatAsync(
+    public Task<ChatMessage> ChatAsync(
+        AppConfig cfg,
+        List<ChatMessage> messages,
+        JsonArray tools,
+        Action<string>? onDelta,
+        CancellationToken ct) =>
+        LlmFallback.StreamOrOnceAsync(onDelta, send => SendAsync(cfg, messages, tools, send, ct), ct);
+
+    private static async Task<ChatMessage> SendAsync(
         AppConfig cfg,
         List<ChatMessage> messages,
         JsonArray tools,
@@ -33,14 +41,15 @@ public sealed class OpenAiCompatClient : ILlmClient
         if (string.IsNullOrWhiteSpace(key))
             throw new InvalidOperationException($"未配置「{provider.Name}」的 API Key，请到「设置 → 模型」填写。");
 
+        var sendsThinking = ThinkingParams.WouldApply(provider, cfg.Thinking);
         try
         {
-            return await RunAsync(cfg, provider, key, messages, tools, onDelta, withThinking: true, ct);
+            return await RunAsync(cfg, provider, key, messages, tools, onDelta, sendsThinking, ct);
         }
-        catch (LlmException ex) when (ex.StatusCode is 400 or 422)
+        catch (LlmException ex) when (
+            sendsThinking && ex.StatusCode is 400 or 422 && ThinkingParams.RejectsThinking(provider, ex.Message))
         {
-            // ponytail: 网关参数方言太多，不去猜每个厂商的白名单，先整套去掉思考参数重试一次。
-            // 若某厂商需要更精细的方言，再在 ThinkingParams 里按 host 分支。
+            // 网关不认这家方言：去掉思考参数重试一次，别让整个任务中断。
             return await RunAsync(cfg, provider, key, messages, tools, onDelta, withThinking: false, ct);
         }
     }
@@ -178,58 +187,91 @@ public sealed class OpenAiCompatClient : ILlmClient
     }
 }
 
+/// <summary>思考参数的方言，翻译规则照搬 Android 端 adapters/*Adapter.kt。</summary>
+public enum ThinkingDialect
+{
+    OpenAi,
+    DeepSeek,
+    Doubao,
+    Anthropic,
+    Gemini,
+}
+
 /// <summary>四档思考深度 → 各厂商请求参数。</summary>
 public static class ThinkingParams
 {
+    /// <summary>按协议族 + Base URL/名称识别厂商方言（DeepSeek 的 think_effort、方舟的 reasoning…）。</summary>
+    public static ThinkingDialect DialectOf(ProviderAccount provider)
+    {
+        if (provider.Kind == ProviderKind.Anthropic) return ThinkingDialect.Anthropic;
+        if (provider.Kind == ProviderKind.Gemini) return ThinkingDialect.Gemini;
+
+        var url = provider.BaseUrl ?? "";
+        var name = provider.Name ?? "";
+        if (url.Contains("deepseek", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("deepseek", StringComparison.OrdinalIgnoreCase))
+            return ThinkingDialect.DeepSeek;
+
+        if (url.Contains("volces.com", StringComparison.OrdinalIgnoreCase)
+            || url.Contains("ark.cn", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("豆包", StringComparison.Ordinal)
+            || name.Contains("方舟", StringComparison.Ordinal))
+            return ThinkingDialect.Doubao;
+
+        return ThinkingDialect.OpenAi;
+    }
+
+    /// <summary>该账号在这个档位下是否真的会多带思考字段（决定要不要做去参重试）。</summary>
+    public static bool WouldApply(ProviderAccount provider, ThinkingLevel level) => DialectOf(provider) switch
+    {
+        // DeepSeek / 方舟即使关闭思考也要显式下发开关字段。
+        ThinkingDialect.DeepSeek or ThinkingDialect.Doubao => true,
+        ThinkingDialect.Anthropic => level is ThinkingLevel.Standard or ThinkingLevel.Deep,
+        ThinkingDialect.Gemini => true,
+        // 官方 OpenAI 兼容体：关闭时完全不带 reasoning_effort。
+        _ => level != ThinkingLevel.Off,
+    };
+
+    /// <summary>OpenAI 兼容体的思考字段（Anthropic / Gemini 在各自适配器里构造请求体）。</summary>
     public static void Apply(JsonObject body, ProviderAccount provider, ThinkingLevel level)
     {
-        switch (provider.Kind)
+        switch (DialectOf(provider))
         {
-            case ProviderKind.Anthropic:
-                // Anthropic 用 thinking.budget_tokens，且开启后不能传 temperature。
-                if (level is ThinkingLevel.Standard or ThinkingLevel.Deep)
-                {
-                    body["thinking"] = new JsonObject
-                    {
-                        ["type"] = "enabled",
-                        ["budget_tokens"] = level == ThinkingLevel.Deep ? 6000 : 2048,
-                    };
-                    body.Remove("temperature");
-                }
+            case ThinkingDialect.DeepSeek:
+                body["think_effort"] = new JsonObject { ["enable"] = level != ThinkingLevel.Off };
+                if (level != ThinkingLevel.Off) body["reasoning_effort"] = Effort(level);
                 break;
 
-            case ProviderKind.Gemini:
-                body["generationConfig"] = new JsonObject
-                {
-                    ["temperature"] = body["temperature"]?.GetValue<double>() ?? 0.2,
-                    ["thinkingConfig"] = new JsonObject { ["thinkingBudget"] = GeminiBudget(level) },
-                };
-                body.Remove("temperature");
+            case ThinkingDialect.Doubao:
+                body["reasoning"] = level == ThinkingLevel.Off ? "disabled" : "enabled";
                 break;
 
-            default:
-                // OpenAI 兼容的方言：DeepSeek 等认 reasoning_effort，方舟/豆包认 thinking.type。
-                if (level == ThinkingLevel.Off)
-                {
-                    body["thinking"] = new JsonObject { ["type"] = "disabled" };
-                    return;
-                }
-                body["reasoning_effort"] = level switch
-                {
-                    ThinkingLevel.Fast => "low",
-                    ThinkingLevel.Standard => "medium",
-                    _ => "high",
-                };
-                if (LooksLikeArk(provider))
-                    body["thinking"] = new JsonObject { ["type"] = "enabled" };
+            case ThinkingDialect.OpenAi:
+                if (level != ThinkingLevel.Off) body["reasoning_effort"] = Effort(level);
                 break;
         }
     }
 
-    private static bool LooksLikeArk(ProviderAccount provider) =>
-        provider.BaseUrl.Contains("volces.com", StringComparison.OrdinalIgnoreCase) ||
-        provider.Name.Contains("豆包", StringComparison.Ordinal) ||
-        provider.Name.Contains("方舟", StringComparison.Ordinal);
+    private static string Effort(ThinkingLevel level) => level switch
+    {
+        ThinkingLevel.Fast => "low",
+        ThinkingLevel.Standard => "medium",
+        _ => "high",
+    };
+
+    /// <summary>该方言用到哪些思考字段：只有网关报错真的点到这些字段才值得去参重试。</summary>
+    public static IReadOnlyList<string> KeysOf(ProviderAccount provider) => DialectOf(provider) switch
+    {
+        ThinkingDialect.DeepSeek => new[] { "think_effort", "reasoning_effort" },
+        ThinkingDialect.Doubao => new[] { "reasoning" },
+        ThinkingDialect.Anthropic => new[] { "thinking", "budget_tokens" },
+        ThinkingDialect.Gemini => new[] { "thinkingConfig", "thinkingBudget" },
+        _ => new[] { "reasoning_effort" },
+    };
+
+    /// <summary>网关的 400/422 是否在抱怨思考参数（照搬 Android LLMService 的判断）。</summary>
+    public static bool RejectsThinking(ProviderAccount provider, string message) =>
+        KeysOf(provider).Any(key => message.Contains(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Gemini thinkingConfig.thinkingBudget：0 关闭，正数为预算 token。</summary>
     public static int GeminiBudget(ThinkingLevel level) => level switch

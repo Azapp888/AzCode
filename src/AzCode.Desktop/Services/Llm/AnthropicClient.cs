@@ -15,7 +15,15 @@ public sealed class AnthropicClient : ILlmClient
     private const string ApiVersion = "2023-06-01";
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(5) };
 
-    public async Task<ChatMessage> ChatAsync(
+    public Task<ChatMessage> ChatAsync(
+        AppConfig cfg,
+        List<ChatMessage> messages,
+        JsonArray tools,
+        Action<string>? onDelta,
+        CancellationToken ct) =>
+        LlmFallback.StreamOrOnceAsync(onDelta, send => SendAsync(cfg, messages, tools, send, ct), ct);
+
+    private static async Task<ChatMessage> SendAsync(
         AppConfig cfg,
         List<ChatMessage> messages,
         JsonArray tools,
@@ -26,8 +34,30 @@ public sealed class AnthropicClient : ILlmClient
         if (string.IsNullOrWhiteSpace(provider.ApiKey))
             throw new InvalidOperationException($"未配置「{provider.Name}」的 API Key，请到「设置 → 模型」填写。");
 
+        var sendsThinking = ThinkingParams.WouldApply(provider, cfg.Thinking);
+        try
+        {
+            return await RunAsync(cfg, provider, messages, tools, onDelta, sendsThinking, ct);
+        }
+        catch (LlmException ex) when (
+            sendsThinking && ex.StatusCode is 400 or 422 && ThinkingParams.RejectsThinking(provider, ex.Message))
+        {
+            // 老模型/中转网关不认 thinking：去掉预算再试一次。
+            return await RunAsync(cfg, provider, messages, tools, onDelta, withThinking: false, ct);
+        }
+    }
+
+    private static async Task<ChatMessage> RunAsync(
+        AppConfig cfg,
+        ProviderAccount provider,
+        List<ChatMessage> messages,
+        JsonArray tools,
+        Action<string>? onDelta,
+        bool withThinking,
+        CancellationToken ct)
+    {
         var stream = onDelta is not null;
-        var body = BuildBody(cfg, provider, messages, tools, stream);
+        var body = BuildBody(cfg, provider, messages, tools, stream, withThinking);
 
         using var req = new HttpRequestMessage(HttpMethod.Post, Endpoint(provider));
         req.Headers.Add("x-api-key", provider.ApiKey);
@@ -57,7 +87,12 @@ public sealed class AnthropicClient : ILlmClient
     }
 
     private static JsonObject BuildBody(
-        AppConfig cfg, ProviderAccount provider, List<ChatMessage> messages, JsonArray tools, bool stream)
+        AppConfig cfg,
+        ProviderAccount provider,
+        List<ChatMessage> messages,
+        JsonArray tools,
+        bool stream,
+        bool withThinking)
     {
         // tool_result 里只有 id，需要先从历史上的 tool_calls 反查函数名（Gemini 需要，Anthropic 不需要但统一保留）。
         var system = new StringBuilder();
@@ -131,10 +166,11 @@ public sealed class AnthropicClient : ILlmClient
         if (system.Length > 0) body["system"] = system.ToString().TrimEnd();
         if (stream) body["stream"] = true;
         if (tools.Count > 0) body["tools"] = TranslateTools(tools);
-        if (cfg.Thinking is ThinkingLevel.Standard or ThinkingLevel.Deep)
+        if (withThinking && cfg.Thinking is ThinkingLevel.Standard or ThinkingLevel.Deep)
             body["thinking"] = new JsonObject
             {
                 ["type"] = "enabled",
+                // 预算必须小于 max_tokens（8192）；深度档 6000 留出发言余量。
                 ["budget_tokens"] = cfg.Thinking == ThinkingLevel.Deep ? 6000 : 2048,
             };
         else

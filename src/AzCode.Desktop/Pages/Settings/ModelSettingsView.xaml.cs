@@ -187,6 +187,10 @@ public partial class ModelSettingsView : UserControl, ISettingsSection
         TxtModel.Text = model;
     }
 
+    /// <summary>密钥明文/掩码切换：PasswordBox 的 PasswordChar 置 0 即为明文。</summary>
+    private void KeyShow_Click(object sender, RoutedEventArgs e) =>
+        TxtKey.PasswordChar = ChipKeyShow.IsChecked == true ? '\0' : '●';
+
     private void Kind_Checked(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -213,7 +217,7 @@ public partial class ModelSettingsView : UserControl, ISettingsSection
         }
         catch (Exception ex)
         {
-            TxtStatus.Text = "连接失败：" + ex.Message;
+            TxtStatus.Text = "连接失败：" + LlmErrors.Friendly(ex);
         }
     }
 
@@ -243,7 +247,7 @@ public partial class ModelSettingsView : UserControl, ISettingsSection
         }
         catch (Exception ex)
         {
-            TxtStatus.Text = "拉取失败：" + ex.Message;
+            TxtStatus.Text = "拉取失败：" + LlmErrors.Friendly(ex);
         }
     }
 
