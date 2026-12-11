@@ -1,0 +1,81 @@
+<Window x:Class="AzCode.Desktop.Views.AssistWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="悬浮助理"
+        Width="600"
+        Height="260"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        ShowActivated="True"
+        WindowStartupLocation="Manual"
+        FontFamily="{DynamicResource Font.Ui}"
+        KeyDown="Window_KeyDown">
+
+    <Border Margin="14"
+            CornerRadius="20"
+            Background="{DynamicResource Glass.SurfaceStrong}"
+            BorderBrush="{DynamicResource Glass.Stroke}"
+            BorderThickness="1"
+            MouseLeftButtonDown="Root_MouseDown">
+        <Grid Margin="18,14,18,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Text.RowTitle}" Text="悬浮助理" />
+                    <TextBlock Style="{StaticResource Text.Tiny}"
+                               Margin="10,2,0,0"
+                               Text="Ctrl+Alt+Space 唤出 · Esc 收起 · 可拖动" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Style="{StaticResource Btn.Text}"
+                        Content="收起"
+                        Click="BtnHide_Click" />
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="TxtTask"
+                         Style="{StaticResource Input.Base}"
+                         MinHeight="34"
+                         PreviewKeyDown="TxtTask_PreviewKeyDown" />
+                <Button Grid.Column="1"
+                        x:Name="BtnRun"
+                        Style="{StaticResource Btn.Primary}"
+                        Content="执行"
+                        Width="80"
+                        Margin="8,0,0,0"
+                        Click="BtnRun_Click" />
+            </Grid>
+
+            <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="TxtOutput"
+                           Style="{StaticResource Text.Value}"
+                           FontSize="13"
+                           TextWrapping="Wrap" />
+            </ScrollViewer>
+
+            <TextBlock x:Name="TxtStatus"
+                       Grid.Row="3"
+                       Style="{StaticResource Text.Tiny}"
+                       Margin="0,8,0,0"
+                       Text="等待指令" />
+        </Grid>
+    </Border>
+</Window>

@@ -10,7 +10,7 @@ namespace AzCode.Desktop.Services;
 /// Windows 本机自动化能力：UI Automation 读屏、鼠标/键盘输入、PowerShell 执行。
 /// 相当于 Android 端的无障碍服务 + Shizuku，但作用于本机桌面。
 /// </summary>
-public static class WindowsAutomation
+public static partial class WindowsAutomation
 {
     private const int MaxNodes = 300;
     private const int MaxDepth = 40;

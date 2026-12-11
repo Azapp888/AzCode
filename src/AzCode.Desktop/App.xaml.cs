@@ -12,6 +12,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // 先把日志钩子装上，后续任何崩溃都能落到 %APPDATA%\AzCode\logs。
+        RuntimeLog.Init();
+
         Config = AppConfig.Load();
         // 首次运行写入内置技能（幂等）。
         new SkillStore().SeedBuiltins();

@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using AzCode.Desktop.Models;
 using AzCode.Desktop.Pages;
 using AzCode.Desktop.Services;
+using AzCode.Desktop.Views;
 
 namespace AzCode.Desktop;
 
@@ -17,6 +19,8 @@ public partial class MainWindow : Window
 {
     private readonly AppConfig _cfg = App.Config;
     private readonly Dictionary<string, UserControl> _pages = new();
+    private readonly GlobalHotkey _hotkey = new();
+    private AssistWindow? _assist;
     private bool _ready;
 
     public MainWindow()
@@ -31,7 +35,13 @@ public partial class MainWindow : Window
         TxtTheme.Text = ThemeService.Current == AppThemeMode.Dark ? "亮色" : "暗色";
 
         // Mica/Acrylic 需要真实句柄；SourceInitialized 在窗口创建后、显示前触发。
-        SourceInitialized += (_, _) => ApplyBackdrop();
+        SourceInitialized += (_, _) =>
+        {
+            ApplyBackdrop();
+            RegisterHotkey();
+        };
+
+        Closed += (_, _) => _hotkey.Dispose();
 
         // 切会话后重载聊天页（会话本体由 SessionStore 管，聊天页只负责显示）。
         Sessions.SessionSelected += _ =>
@@ -65,8 +75,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Nav_Checked(object sender, RoutedEventArgs e)
-    {
+    private void Nav_Checked(object sender, RoutedEventArgs e)    {
         if (!_ready || sender is not FrameworkElement el) return;
         Navigate(el.Tag as string ?? "chat");
     }
@@ -120,6 +129,43 @@ public partial class MainWindow : Window
         }
         slide.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = ease });
+    }
+
+    /// <summary>注册悬浮助理热键 Ctrl+Alt+Space；被占用时只记日志，不影响主窗口。</summary>
+    private void RegisterHotkey()
+    {
+        _hotkey.Pressed += ToggleAssist;
+        if (_hotkey.Register(this, ModifierKeys.Control | ModifierKeys.Alt, Key.Space))
+        {
+            RuntimeLog.Info("全局热键 Ctrl+Alt+Space 已注册");
+            return;
+        }
+
+        RuntimeLog.Warn("全局热键 Ctrl+Alt+Space 注册失败（可能被其它程序占用）");
+    }
+
+    private void ToggleAssist()
+    {
+        try
+        {
+            if (_assist is null)
+            {
+                _assist = new AssistWindow();
+                _assist.Closed += (_, _) => _assist = null;
+            }
+
+            if (_assist.IsVisible)
+            {
+                _assist.Hide();
+                return;
+            }
+
+            _assist.ShowForInput();
+        }
+        catch (Exception ex)
+        {
+            RuntimeLog.Error("MainWindow.ToggleAssist", ex);
+        }
     }
 
     private void BtnNewChat_Click(object sender, RoutedEventArgs e)
