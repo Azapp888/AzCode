@@ -210,8 +210,14 @@ Git 仓库：`https://github.com/Azapp888/AzCode`
 - 构建：`dotnet build -c Release` → **0 warning 0 error**。
 - 启动：主窗 `AzCode` 1180×780、`Responding=True`，七个界面面全部可用；离屏 harness 32 项断言全 PASS，14 张界面截图存 `artifacts/verify/shots/`。
 - 结论：**可交付，阻塞项 0**。报告见 `artifacts/verify/report.md`（该目录被 `.gitignore` 忽略，不入库）。
-- 未修复的视觉缺陷（不阻塞交付，另派修复）：日志正文不换行右裁（M-1）、日志页停在文件开头（M-2）、
-  用户气泡多附件换行留白（M-3）、引用块仅斜体（L-1）、缩略图直角（L-2）、部分按钮缺 UIA 名称（L-3）。
+- T6 报的视觉缺陷已由后续修复提交处理（不阻塞交付项已清零）：
+  - `02d7a74` 修 M-1 / M-2：日志正文软换行（不再右裁）、打开或刷新即停在最新一行、页脚显示
+    `路径 · 大小 · 行数`；`RuntimeLog.Tail` 改为 `ReadTail`，超过 2 MB 只读末尾 500 KB 并丢掉被截断的半行，
+    页脚标注「仅显示最近 500 KB（N 行）」。
+  - `4f0cce7` 修 M-3 / L-1 / L-2：附件条改等宽三列（`WrapPanel ItemWidth=88`），1/2/3/6 张都不留半行；
+    引用块改左侧 3px 引导条 + 左内缩；缩略图改 `Rectangle RadiusX/Y=6` + `ImageBrush` 贴圆角。
+  - `659da12` 清掉随修复悬空的 `Models/Attachment.cs` `CardSubLabel`（零引用）。
+- 仍开放：**L-3** 标题栏三枚窗口按钮、附件按钮、发送按钮缺 `AutomationProperties.Name`。
 
 ### 7.2 本轮已知限制与坑
 
@@ -282,7 +288,7 @@ WPF 合并字典里后合并的同名键胜出。`Resources/Theme/Light|Dark.xam
 
 ## 8. 后续待办（Windows 端，按优先级）
 
-1. T6 报的 M-1/M-2/M-3/L-1/L-2/L-3 视觉与可访问性缺陷（另派修复任务）。
+1. L-3：给标题栏三枚窗口按钮、附件、发送按钮补 `AutomationProperties.Name`（读屏与自动化定位都受益）；T6 的 M-1/M-2/M-3/L-1/L-2 已修（见 7.1）。
 2. 热键冲突时引导改键（见 7.2「产品建议」）。
 3. 长上下文持续压缩（当前只压一次）。
 4. Anthropic / Gemini 线上密钥联调 + Gemini 多轮工具链实测。
