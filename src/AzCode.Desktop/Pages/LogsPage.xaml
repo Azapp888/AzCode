@@ -23,17 +23,21 @@
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Radius.Input}"
                 Padding="10,8,10,8">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                <!-- 注意：Text.Mono 是 TextBlock 的样式，TextBox 上直接设字体，避免 Style 目标类型不匹配 -->
-                <TextBox x:Name="TxtLog"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         IsReadOnly="True"
-                         TextWrapping="NoWrap"
-                         FontFamily="{DynamicResource Font.Mono}"
-                         FontSize="12"
-                         Foreground="{DynamicResource Text.Secondary}" />
-            </ScrollViewer>
+            <!-- 正文软换行：长路径/JSON/栈帧不再被右边缘裁掉，也不再需要横向滚动条。
+                 TextBox 自带滚动视口，纵向滚到底用 TextBox.ScrollToEnd()。
+                 注意：Text.Mono 是 TextBlock 的样式，TextBox 上直接设字体，避免 Style 目标类型不匹配 -->
+            <TextBox x:Name="TxtLog"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Padding="0"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Disabled"
+                     FontFamily="{DynamicResource Font.Mono}"
+                     FontSize="12"
+                     Foreground="{DynamicResource Text.Secondary}" />
         </Border>
 
         <TextBlock x:Name="TxtPath" Grid.Row="2" Style="{StaticResource Text.Tiny}" Margin="2,8,0,0" />
