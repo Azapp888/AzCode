@@ -1,8 +1,9 @@
 # AzCode 开发进度与注意事项（交接文档）
 
-> 更新时间：2026-09-24
+> 更新时间：2026-12-12（Windows 端 1.0.0 交付）
 > 当前暂缓 GenOffice 文档集成方向。本文汇总已完成任务、关键决策与踩坑记录，便于日后恢复开发。
 > Android 端最新提交：`7e6460d`（v1.8.0 / versionCode 45，已推送 `260912-feat-android-native`）。
+> Windows 端：`260912-feat-windows-client`，1.0.0，按域分提交并逐条记录（见第 7 节）。
 
 ---
 
@@ -183,22 +184,107 @@ Git 仓库：`https://github.com/Azapp888/AzCode`
 
 ## 7. Windows 端本轮完成（2026-12-12）
 
-分支 `260912-feat-windows-client`，按功能域分提交（每条都可单独回溯）：
+分支 `260912-feat-windows-client`，按功能域分提交（每条都可单独回溯）。本轮把 Windows 端从
+「单厂商 + 单会话 + 纯文本」推进到与 Android 端功能对齐的 1.0.0：
 
 | 域 | 提交 | 主要改动 |
 |----|------|----------|
-| T1 扩展缝 + Win11 外观 | `da3b53c` | 工具模块反射注册、ILlmClient 抽象、ContentPart 多模态块、PromptCache/AppConfig partial 化、设置分节、Mica/Acrylic 外壳、Markdown 渲染 |
-| T2 多模型接入 | `7b66c52` | OpenAI 兼容（含 SSE 流式与工具分片聚合）、Anthropic、Gemini 适配器与路由；多账号管理、模型拉取/测试连接、四档思考深度翻译与去参重试 |
-| T3 会话与记忆 | `ca4e6b0` | 会话库 `%APPDATA%\AzCode\sessions`（每会话一 JSON、自动标题、旧 conversation.json 迁移）、侧栏会话列表、长上下文一次性折叠、四类长期记忆 CRUD 与注入 |
-| T4 附件与多模态 | `ee92093` | 拖放/选择/粘贴截图、缩略图胶囊、docx/xlsx/pptx/pdf/文本抽取、图片音频转多模态块、气泡内附件渲染 |
+| T1 扩展缝 + Win11 外观 | `da3b53c` | 工具模块反射注册（`IAgentToolModule`/`ToolRegistry`）、`ILlmClient` 抽象、`ContentPart` 多模态块、`PromptCache`/`AppConfig` partial 化、设置分节宿主、5 项侧栏导航、Mica/Acrylic 窗口材质与暗色标题栏、页面切换与消息淡入、Markdown 渲染 |
+| T2 多模型接入 | `7b66c52` | OpenAI 兼容（SSE 流式 + 工具分片聚合）、Anthropic、Gemini 三类适配器与路由；多账号管理、模型拉取/测试连接、四档思考深度按厂商翻译与 400/422 去参重试 |
+| T2 补丁 | `eef5aa0` | 按厂商方言翻译思考参数、流式失败回退非流式、模型拒绝多模态时去附件重试 |
+| T3 会话与记忆 | `ca4e6b0` | 会话库 `%APPDATA%\AzCode\sessions`（每会话一 JSON、自动标题、旧 `conversation.json` 迁移）、侧栏会话列表、长上下文一次性折叠、四类长期记忆 CRUD 与运行时注入 |
+| T3 补丁 | `7dbe0fd` | 侧栏当前项高亮、悬停重命名/删除、底部新建入口、Reload 快照去抖 |
+| T4 附件与多模态 | `ee92093` | 拖放/选择/`Ctrl+V` 粘贴截图、缩略图胶囊、docx/xlsx/pptx/pdf/文本抽取、图片音频转多模态块、气泡内附件渲染 |
+| T4 补丁 | `209f811` | 附件卡可点开、xlsx inlineStr 抽取修复、损坏文件与多模态降级的中文提示 |
 | 运行时修复 | `132705d` | 修正 `List.Plain`（TargetType=ListBoxItem）误套 ListBox 导致的启动崩溃 |
-| T5 原生能力 | `d77ccfd` | 滚轮/拖拽/启动应用/窗口枚举聚焦/剪贴板/截图/等待工具；Ctrl+Alt+Space 悬浮助理小窗；运行日志落盘与日志页 |
+| T5 原生能力 | `d77ccfd` | 滚轮/拖拽/启动应用/窗口枚举聚焦/剪贴板/截图/等待 9 个工具；`Ctrl+Alt+Space` 悬浮助理小窗；运行日志落盘与日志页 |
+| T5 补丁 | `00f7a75` | 截图改原生 GDI（高 DPI 不裁切、支持按窗口）、热键状态在设置→日志可见 |
+| T5 收敛 | `2488000` | 原生能力并入 `Services/WindowsAutomation.cs`，P/Invoke 只留一处 |
+| t8 清理 | `8f9cf00` | 删除 `AttachmentStore` 中零引用的多模态降级死代码（-43 行） |
+| 版本与文档 | `1d50300` / `70f4b58` | 版本号 1.0.0 并同步界面显示；重写 Windows 端能力说明 |
 
-验证：Release 构建 0 error / 0 warning；通过 `dotnet AzCode.Desktop.dll` 启动正常（热键注册成功）；截图见 `artifacts/verify/01-chat.png`、`02-memory.png`、`03-settings-model.png`、`04-settings-logs.png`。
+工具总数 25 → **34**（核心 25 + 原生桌面 9），由两个 `IAgentToolModule` 实现类反射组装，顺序固定。
 
-已知限制：
-- 直接运行 `bin` 下的 apphost 产物需要 .NET 8 **Desktop Runtime**（CI 产物为 win-x64 自包含单文件，不受此限）。
-- 无 OCR、无语音转写；PDF 仅取文本层。
-- Anthropic / Gemini 的真实密钥调用未在本机验证（无密钥），仅按官方协议实现并做了错误提示；OpenAI 兼容路径经真机跑通历史行为。
-- Gemini 工具调用为 functionDeclarations 直译，多轮工具链未实测。
+### 7.1 验收（T6 质量守门）
 
+- 构建：`dotnet build -c Release` → **0 warning 0 error**。
+- 启动：主窗 `AzCode` 1180×780、`Responding=True`，七个界面面全部可用；离屏 harness 32 项断言全 PASS，14 张界面截图存 `artifacts/verify/shots/`。
+- 结论：**可交付，阻塞项 0**。报告见 `artifacts/verify/report.md`（该目录被 `.gitignore` 忽略，不入库）。
+- 未修复的视觉缺陷（不阻塞交付，另派修复）：日志正文不换行右裁（M-1）、日志页停在文件开头（M-2）、
+  用户气泡多附件换行留白（M-3）、引用块仅斜体（L-1）、缩略图直角（L-2）、部分按钮缺 UIA 名称（L-3）。
+
+### 7.2 本轮已知限制与坑
+
+**资源键撞名会让 `DynamicResource` 取错类型（踩过两次，启动即崩）**
+
+WPF 合并字典里后合并的同名键胜出。`Resources/Theme/Light|Dark.xaml` 的画刷与
+`Resources/Controls/Basics.xaml` 的 TextBlock 样式一度同名：
+
+- `Text.Secondary` / `Text.Caption` 既是画刷又（曾）是样式键 → `Foreground="{DynamicResource Text.Secondary}"`
+  取到 `Style`，抛「System.Windows.Style 不是属性 Foreground 的有效值」，窗口首次布局即崩。
+- 同一教训：`Scroll.Thumb` 同时当 `Thumb` 样式与画刷用，滚动条一出现就崩。
+
+现状：文本样式改名 **`Text.Muted`**（13sp 次要）/ **`Text.Hint`**（12sp 说明），滚动条滑块样式改名
+**`ScrollBar.Thumb`**，画刷继续用 DESIGN.md 的令牌名。**新增资源键必须避开与 `Theme/*.xaml` 同名**
+（`Text.*`、`Surface.*`、`Stroke.*`、`Brand.*`、`Status.*`、`Glass.*`、`Nav.*`、`Interact.*`）。
+
+**热键**
+
+- 悬浮助理只绑一个组合 `Ctrl+Alt+Space`。被别的程序占用时**静默降级**（不弹错、不影响主窗），
+  状态显示在「设置 → 日志」的「热键状态」。
+- 本机实测该组合已被占用，稳定显示 `注册失败（可能被其它程序占用）`；用对照组合 `Ctrl+Alt+F24` 能注册成功，
+  确认是占用而非代码缺陷。
+- **产品建议（非缺陷）**：后续可在冲突时引导用户改键——设置里给一个可编辑热键输入 + 冲突预检，
+  而不是只把状态写在日志页。
+
+**截图 / 输入**
+
+- 截图走原生 GDI：`PrintWindow(PW_RENDERFULLCONTENT)` 优先，失败回退 `BitBlt`。
+  受保护内容、DWM 独占或最小化窗口可能只得黑图，此时返回中文 `{"ok":false,...}`，不假成功。
+- `scroll` / `drag` 会移动真实光标并可能抢焦点；未参与 DWM 合成的隐藏桌面截不到真实画面（取证改用离屏渲染）。
+
+**窗口材质**
+
+- Mica 依赖 DWM：Win11（22H2+ 用 `SYSTEMBACKDROP_TYPE`，21H2 用 host backdrop）生效；
+  Win10 回退 Acrylic，再不行退回主题纯色。离屏截图看不到 Mica，验证材质要查 DWM 属性。
+
+**上下文 / 附件**
+
+- 长上下文**只压一次**：`ContextCompressor` 首次折叠后，历史再长也不再折叠；要持续压缩需另行放宽阈值。
+- `ContentPart.Text`（尺寸/大小摘要）目前只写不读，属「带上无害」，不是可删成员。
+- `AttachmentStore.Notice` 是静态事件，`AttachmentBar` 构造时 `+=` 且未退订；单页实例下无副作用，
+  将来多页面或重建 AttachmentBar 会重复提示（那时改弱引用或显式退订）。
+- PDF 只抽文本层，不渲染版式；扫描件无 OCR。
+
+**本轮未覆盖**
+
+- 无 OCR、无语音输入/转写；文生图、Office 生成、Listen CLI 形态不做。
+- 真实厂商 API 只用本地假网关验证；Anthropic / Gemini 线上密钥调用未实测，Gemini 多轮工具链未实测。
+
+**运行要求**
+
+- 本机只有 .NET 9 运行时，直接双击 `bin` 下的 apphost 产物会提示安装 .NET 8 Desktop Runtime；
+  开发/冒烟用 SDK 自带运行时：`& "$env:USERPROFILE\.dotnet8\dotnet.exe" <dll 路径>`。
+- 对外发布走自包含单文件（CTF 无关，见 README「构建」），不依赖目标机预装运行时。
+
+### 7.3 Windows 端关键路径速查
+
+- 外壳与导航：`MainWindow.xaml(.cs)`；窗口材质 `Services/WindowBackdrop.cs`；主题 `Services/ThemeService.cs`
+- 决策循环：`Services/AgentRunner.cs`（只依赖 `ILlmClient` + `ToolRegistry`）
+- 工具：`Services/ToolModule.cs`（扩展缝）、`Services/Tools/CoreTools.cs`（25）、`Services/NativeTools.cs`（9）
+- 模型：`Services/LlmRouter.cs` + `Services/Llm/`（OpenAiCompat / Anthropic / Gemini / SseReader）
+- 会话与记忆：`Services/SessionStore.cs`、`Services/ContextCompressor.cs`、`Services/MemoryStore.cs`
+- 附件：`Services/AttachmentStore.cs`、`Services/TextExtract/DocumentText.cs`
+- 桌面能力：`Services/WindowsAutomation.cs`（UIA / SendInput / 窗口 / 剪贴板 / GDI 截图 / PowerShell）
+- 悬浮助理与日志：`Views/AssistWindow.xaml`、`Services/GlobalHotkey.cs`、`Services/RuntimeLog.cs`
+- 界面：`Pages/ChatPage*.cs`、`Pages/MemoryPage.xaml`、`Pages/SkillsPage.xaml`、`Pages/GithubPage.xaml`、
+  `Pages/LogsPage.xaml`、`Pages/Settings/*`、`Controls/*`、`Resources/Theme|Controls/*`
+
+## 8. 后续待办（Windows 端，按优先级）
+
+1. T6 报的 M-1/M-2/M-3/L-1/L-2/L-3 视觉与可访问性缺陷（另派修复任务）。
+2. 热键冲突时引导改键（见 7.2「产品建议」）。
+3. 长上下文持续压缩（当前只压一次）。
+4. Anthropic / Gemini 线上密钥联调 + Gemini 多轮工具链实测。
+5. Markdown 表格与任务列表、引用块引导条。
+6. 自动化回归：把各域临时 harness 收敛成仓库内可跑的测试工程（当前都在 `%TEMP%`，不入库）。

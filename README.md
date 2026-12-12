@@ -9,36 +9,49 @@ Windows 原生端（.NET 8 / WPF）：运行在本机的自动化 Agent。它把
 ## 架构
 
 ```
-AzCode Console (.NET/WPF)
-  ┌────────────────────────────────────────────┐
-  │ DeepSeek chat/completions                  │
-  │  tools: get_screen/click/type/key/shell…   │
-  │ AgentRunner 决策循环                        │
-  └───────────────┬────────────────────────────┘
-                  │ 直接调用（无中间服务）
-                  ▼
-  ┌────────────────────────────────────────────┐
-  │ WindowsAutomation                          │
-  │  UI Automation 读屏 / SendInput 键鼠 /      │
-  │  PowerShell 执行                            │
-  └────────────────────────────────────────────┘
+AzCode Desktop (.NET 8 / WPF)
+  +----------------------------------------------+
+  | LlmRouter -> OpenAI 兼容 / Anthropic / Gemini |
+  |  tools: 34 个（读屏/键鼠/窗口/剪贴板/截图…）    |
+  |  AgentRunner 决策循环（SSE 流式 + 工具分片聚合）|
+  +---------------+------------------------------+
+                  | 直接调用（无中间服务）
+                  v
+  +----------------------------------------------+
+  | WindowsAutomation                            |
+  |  UI Automation 读屏 / SendInput 键鼠与滚轮拖拽 |
+  |  窗口枚举聚焦 / 剪贴板 / GDI 截图 / PowerShell |
+  +----------------------------------------------+
 ```
 
 ## 前置条件
 
 - Windows 10/11
-- .NET 8 SDK（开发）或下载自包含发布包（运行）
-- DeepSeek API Key
+- .NET 8 SDK（开发）或自包含发布包（运行，见「构建」）
+- 任一厂商的 API Key（DeepSeek / 豆包方舟 / SiliconFlow / Moonshot / Anthropic / Gemini / 本地 vLLM、LM Studio…）
 
 ## 使用
 
-1. 打开 AzCode Console，填写 DeepSeek Key、Base URL、模型与最大步数，点「保存配置」。
-2. 输入任务描述，点「运行任务」。
-3. 在日志区观察每一步的读屏、决策与执行过程；可随时点「停止」。
+1. **设置 → 模型**：新增厂商账号（内置常见厂商预设，或手填 Base URL + Key），拉取或手填模型，
+   选择思考深度（关闭 / 快速 / 标准 / 深度），点「保存配置」。
+2. **对话页**：输入任务，`Enter` 发送、`Shift+Enter` 换行；执行中圆形按钮变「停止」。
+   每一步的工具调用以可展开卡片显示（参数 / 结果），助手消息按 Markdown 渲染。
+3. **附件**：直接把文件拖进窗口、点输入区回形针选择、或 `Ctrl+V` 粘贴截图。
+4. **悬浮助理**：`Ctrl+Alt+Space` 唤出置顶小窗，随手输入任务；`Esc` 收起，可拖动。
+5. **侧栏**：对话 / 记忆 / 技能 / GitHub / 设置；会话列表支持新建、切换、悬停重命名与删除。
 
-配置保存在 `%APPDATA%\AzCode\config.json`。也可用环境变量 `AZCODE_DEEPSEEK_API_KEY` 提供 Key（优先于配置文件）。
+配置保存在 `%APPDATA%\AzCode\config.json`，其余数据见「存储位置」。
 
-## Agent 可用工具
+## Agent 可用工具（共 34 个）
+
+工具由 `IAgentToolModule` 实现类反射注册（`Services/ToolModule.cs` 的 `ToolRegistry`），
+模块按类型全名排序、模块内按声明顺序展开，**顺序固定**以保护提示词前缀缓存；描述与参数为中文，
+失败统一返回 `{"ok":false,"error":"中文原因"}`。
+
+- 核心模块 `Services/Tools/CoreTools.cs`：25 个
+- 原生桌面模块 `Services/NativeTools.cs`：9 个
+
+### 核心工具（25）
 
 | 工具 | 说明 |
 | --- | --- |
@@ -54,6 +67,22 @@ AzCode Console (.NET/WPF)
 | `github_list_issues` / `github_create_issue` / `github_comment_issue` | 管理 Issue 与评论 |
 | `github_list_pulls` / `github_create_pull` / `github_search_repos` | Pull Request 与仓库搜索 |
 | `finish` | 结束任务并总结 |
+
+### 原生桌面工具（9）
+
+| 工具 | 参数 | 说明 |
+| --- | --- | --- |
+| `scroll` | `x?` `y?` `notches=3` | 在窗口坐标处滚动滚轮；正数向下、负数向上，省略坐标则在当前位置滚动 |
+| `drag` | `x1` `y1` `x2` `y2` `steps=14` | 按住左键从起点拖到终点（滑块、选文本、移动文件） |
+| `launch_app` | `target` `args?` `workdir?` `wait_ms=1500` | 启动程序或打开文件/文件夹，可等待主窗口出现 |
+| `list_windows` | `limit=40` | 列出可见顶层窗口（句柄、标题、进程、是否最小化） |
+| `focus_window` | `handle?` `title?` `maximize?` | 把窗口带到前台，可顺便最大化；`handle` 与 `title` 二选一 |
+| `clipboard_get` | — | 读取剪贴板文本 |
+| `clipboard_set` | `text` | 写入剪贴板文本 |
+| `screenshot` | `path?` `handle?` `title?` | 截图保存 PNG 并返回路径与尺寸；省略 `handle/title` 截全屏，默认落 `%APPDATA%\AzCode\shots` |
+| `wait` | `ms`（≤10000） | 等待若干毫秒，等界面加载 |
+
+截图实现为原生 GDI：`PrintWindow(PW_RENDERFULLCONTENT)` 优先，失败回退 `BitBlt`。
 
 ## GitHub 接入
 
@@ -107,6 +136,84 @@ AzCode Console (.NET/WPF)
 - `Ctrl+Alt+Space` 唤出无边框置顶玻璃小窗，输入任务回车即执行，显示流式输出与工具状态，`Esc` 收起，可拖动；热键被占用时只记日志、不影响主窗口。
 - 未捕获异常（AppDomain / TaskScheduler / Dispatcher）与关键路径按天写入 `%APPDATA%\AzCode\logs\azcode-yyyyMMdd.log`，设置 → 日志 可查看尾部、复制、清空、打开目录。
 
+## 存储位置（全部在 `%APPDATA%\AzCode`）
+
+| 路径 | 内容 |
+| --- | --- |
+| `config.json` | 配置：厂商账号与密钥、模型、思考深度、界面主题、系统提示词、GitHub Token、热键等 |
+| `sessions\` | 会话库：每会话一个 JSON，`index.json` 记当前会话与索引；首次启动会把旧 `conversation.json` 迁移进来并保留 `.migrated` 备份 |
+| `skills.json` | 技能库（内置 ponytail / impeccable + 安装的插件） |
+| `memory.json` | 长期记忆（敏感信息 / 使用习惯 / 技能方法 / 个性化） |
+| `attachments\` | 附件缓存与缩略图 |
+| `logs\azcode-yyyyMMdd.log` | 运行日志（按天），未捕获异常带堆栈 |
+| `shots\` | `screenshot` 工具的默认输出目录 |
+
+API Key 也可用环境变量 `AZCODE_DEEPSEEK_API_KEY` 提供（优先于配置文件里的 DeepSeek 账号）。
+
+## 已知限制与坑
+
+以下都是本轮实测出来的，改代码前先看这一节。
+
+### 资源键同名会让 `DynamicResource` 取错类型（踩过两次，启动即崩）
+
+WPF 合并字典里**后合并的同名键胜出**。`Resources/Theme/Light|Dark.xaml` 里的颜色画刷与
+`Resources/Controls/Basics.xaml` 里的 TextBlock 样式一度同名：
+
+- `Text.Secondary` / `Text.Caption` 既是画刷又（曾）是样式键 → `Foreground="{DynamicResource Text.Secondary}"`
+  取到的是 `Style`，抛「System.Windows.Style 不是属性 Foreground 的有效值」，窗口在首次布局时直接崩溃。
+- 同一教训：`Scroll.Thumb` 同时被当作 `Thumb` 样式与画刷，滚动条一出现就崩。
+
+现状：文本样式已改名 **`Text.Muted`**（13sp 次要文字）/ **`Text.Hint`**（12sp 说明文字），
+滚动条滑块样式改名为 **`ScrollBar.Thumb`**，画刷继续沿用 DESIGN.md 的令牌名。
+**新增资源键必须避开与 `Theme/*.xaml` 同名**（`Text.*`、`Surface.*`、`Stroke.*`、`Brand.*`、`Status.*`…）。
+
+### 截图
+
+- 实现为原生 GDI：`PrintWindow(PW_RENDERFULLCONTENT)` 优先，失败回退 `BitBlt`；按窗口截时可传 `handle`/`title`。
+- 受保护内容、DWM 独占或最小化窗口可能只得到黑图。这种情况返回中文 `{"ok":false,...}`，**不会假成功**。
+- 未参与 DWM 合成的隐藏桌面同样截不到真实画面（取证时用离屏渲染代替）。
+
+### 输入与热键
+
+- `scroll` / `drag` 会移动**真实光标**，并可能抢走焦点；需要“恢复原状”只能由调用方自己记位置。
+- 悬浮助理默认热键 `Ctrl+Alt+Space` 只绑一个组合：被其它程序占用时**静默降级**（不弹错、不影响主窗），
+  状态显示在「设置 → 日志」的「热键状态」。实测本机该组合已被占用，显示为
+  `注册失败（可能被其它程序占用）`。
+  **产品建议（非缺陷）**：后续可在冲突时引导用户改键（设置里给一个可编辑的热键输入 + 冲突检测），
+  而不是只把状态写在日志页。
+
+### 窗口材质
+
+- Mica 依赖 DWM：Win11（22H2+ 用 `SYSTEMBACKDROP_TYPE`，21H2 用 host backdrop）生效；
+  Win10 回退 Acrylic（`ACCENT_ENABLE_ACRYLICBLURBEHIND`），再不行退回主题纯色。
+- 离屏渲染类截图看不到 Mica（合成由 DWM 完成），要验证材质得查 DWM 属性而不是看图。
+
+### 上下文与附件
+
+- 长上下文**只压一次**：`ContextCompressor` 首次把旧历史折叠成一条摘要后，历史再长也不会继续折叠；
+  需要持续压缩要另行放宽阈值/触发条件。
+- `ContentPart.Text`（尺寸/大小摘要）目前只写不读：三家适配器的 image/audio 分支都不读它，属“带上无害”，
+  不是可删成员。
+- `AttachmentStore.Notice` 是静态事件，`AttachmentBar` 构造时 `+=` 且未退订；当前单页实例下无副作用，
+  将来若出现多页面或重建 AttachmentBar，会重复提示（那时改弱引用或显式退订）。
+- PDF 只抽文本层，不渲染版式；扫描件没有 OCR，得不到文字。
+
+### 本轮未覆盖
+
+- 无 OCR、无语音输入/转写；文生图、Office 文档生成、Listen CLI 形态都不在本轮范围。
+- 真实厂商 API 只用本地假网关验证过；Anthropic / Gemini 的线上密钥调用未实测。
+
+### 运行要求（本机实测）
+
+- 本机只装了 .NET 9 运行时，直接双击 `bin` 下的 apphost 产物会提示安装 .NET 8 Desktop Runtime。
+  开发/冒烟请用 SDK 自带运行时：
+
+  ```powershell
+  & "$env:USERPROFILE\.dotnet8\dotnet.exe" artifacts\integration\bin\AzCode.Desktop\release\AzCode.Desktop.dll
+  ```
+
+- 对外发布走自包含单文件（见下节「构建」），不依赖目标机预装运行时。
+
 ## 构建
 
 ```powershell
@@ -124,18 +231,36 @@ CI（`.github/workflows/windows.yml`）在 `windows-latest` 上构建并发布�
 
 ```
 src/AzCode.Desktop/
-  App.xaml / MainWindow.xaml        界面
-  MainWindow.xaml.cs                配置 / 运行 / 停止
-  Models/AppConfig.cs               配置读写
-  Models/ChatModels.cs              对话消息模型
-  Services/DeepSeekClient.cs        DeepSeek function calling
-  Services/AgentRunner.cs           决策循环与工具执行
-  Services/GitHubClient.cs          GitHub REST 客户端
-  Services/PromptCache.cs           降缓存未命中：稳定前缀 + 运行时上下文追加
-  Services/SkillStore.cs            技能持久化 + 内置 ponytail/impeccable + 插件扫描安装
-  Services/ConversationStore.cs     会话历史 append-only 持久化
-  Services/WindowsAutomation.cs     UI Automation / 键鼠 / PowerShell
-.github/workflows/windows.yml
+  App.xaml(.cs)                      应用入口：加载配置、播种内置技能、应用主题
+  MainWindow.xaml(.cs)               外壳：自绘标题栏、5 项导航、页面切换动效、窗口材质
+  Models/
+    AppConfig.cs + AppConfig.*.cs    配置读写（partial：各域自持配置段）
+    ChatModels.cs / ContentPart.cs   对话消息与多模态内容块
+    ChatItem.cs / Attachment.cs      界面数据项
+    Providers.cs                     厂商账号与模型
+  Services/
+    AgentRunner.cs                   决策循环（只依赖 ILlmClient 与 ToolRegistry）
+    ToolModule.cs                    工具扩展缝：IAgentToolModule + 反射注册
+    Tools/CoreTools.cs               核心工具 25 个
+    NativeTools.cs                   原生桌面工具 9 个
+    Llm/                             ILlmClient、OpenAI 兼容 / Anthropic / Gemini、SSE
+    LlmRouter.cs                     按账号协议路由
+    PromptCache(.Memory).cs          稳定前缀 + 运行时上下文（技能/记忆）
+    SessionStore.cs                  会话库（sessions/）
+    ContextCompressor.cs             长上下文一次性折叠
+    MemoryStore.cs                   长期记忆（memory.json）
+    AttachmentStore.cs               附件载入、缩略图、多模态块组装
+    TextExtract/DocumentText.cs      docx/xlsx/pptx/pdf/文本抽取
+    WindowsAutomation.cs             UIA 读屏、键鼠、滚动拖拽、窗口、剪贴板、截图、PowerShell
+    GlobalHotkey.cs / RuntimeLog.cs  全局热键 / 按天运行日志
+    WindowBackdrop.cs / ThemeService.cs   Mica/Acrylic 材质 / 明暗主题切换
+    GitHubClient.cs / SkillStore.cs / ConversationStore.cs
+  Controls/                          AttachmentBar / AttachmentCard / ModelPicker / SessionList / MarkdownRenderer
+  Pages/                             ChatPage(+.Attachments/.Sessions) / MemoryPage / SkillsPage / GithubPage / LogsPage
+  Pages/Settings/                    分节宿主 + Model / Memory / Logs 三个视图
+  Views/AssistWindow.xaml            悬浮助理小窗
+  Resources/Theme|Controls           明暗令牌 / 图标 / 控件样式
+.github/workflows/windows.yml        CI：构建 + 自包含发布 + tag 发版
 ```
 
 ## 许可
