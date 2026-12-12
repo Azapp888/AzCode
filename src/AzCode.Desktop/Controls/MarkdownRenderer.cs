@@ -70,10 +70,37 @@ public static class MarkdownRenderer
 
                 case QuoteBlock quote:
                 {
-                    var section = new Section { Margin = new Thickness(0, 2, 0, 6), FontStyle = FontStyles.Italic };
-                    section.SetResourceReference(TextElement.ForegroundProperty, "Text.Secondary");
-                    AddBlocks(section.Blocks, quote);
-                    target.Add(section);
+                    // 引用块 = 两列 Table：左 3px 引导条（用主题既有画刷做底色），右列放原 Blocks。
+                    // FlowDocument 的 Block 没有边框属性，所以引导条只能靠「窄单元格上色」实现；
+                    // 右侧单元格保留斜体与 Text.Secondary 前景，并让高度随内容撑开。
+                    // 经 captain 授权，只改本分支。
+                    var bar = new TableCell { Padding = new Thickness(0), ColumnSpan = 1 };
+                    bar.SetResourceReference(TextElement.BackgroundProperty, "Text.Caption");
+
+                    var body = new TableCell
+                    {
+                        Padding = new Thickness(10, 0, 0, 0),
+                        FontStyle = FontStyles.Italic,
+                    };
+                    body.SetResourceReference(TextElement.ForegroundProperty, "Text.Secondary");
+                    AddBlocks(body.Blocks, quote);
+
+                    var row = new TableRow();
+                    row.Cells.Add(bar);
+                    row.Cells.Add(body);
+
+                    var group = new TableRowGroup();
+                    group.Rows.Add(row);
+
+                    var table = new Table
+                    {
+                        CellSpacing = 0,
+                        Margin = new Thickness(0, 2, 0, 6),
+                    };
+                    table.Columns.Add(new TableColumn { Width = new GridLength(3) });
+                    table.Columns.Add(new TableColumn());
+                    table.RowGroups.Add(group);
+                    target.Add(table);
                     break;
                 }
 

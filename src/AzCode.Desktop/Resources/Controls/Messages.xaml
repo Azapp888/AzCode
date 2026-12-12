@@ -39,11 +39,17 @@
                                 CornerRadii="{DynamicResource Radii.BubbleUser}"
                                 Padding="{DynamicResource Pad.Bubble}">
                 <StackPanel>
-                    <!-- 附件：图片显示缩略图，其它显示类型角标 -->
-                    <ItemsControl ItemsSource="{Binding Attachments}" Margin="0,0,0,2">
+                    <!--
+                        附件：等宽三列（88+6 间距，气泡 MaxWidth 300 正好放 3 张），
+                        这样 1/2/3/6 张都不会出现半行留白；文件名单行省略，完整名在 ToolTip 里。
+                    -->
+                    <ItemsControl x:Name="AttachStrip"
+                                  ItemsSource="{Binding Attachments}"
+                                  Margin="0,0,0,2"
+                                  HorizontalAlignment="Left">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <WrapPanel />
+                                <WrapPanel ItemWidth="88" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -60,6 +66,7 @@
                                Text="{Binding Note}" />
                     <TextBlock Style="{StaticResource Text.Base}"
                                FontSize="15"
+                               TextWrapping="Wrap"
                                Foreground="{DynamicResource Brand.OnPrimary}"
                                Text="{Binding Text}" />
                 </StackPanel>
