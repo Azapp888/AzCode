@@ -242,7 +242,34 @@ dotnet publish src/AzCode.Desktop/AzCode.Desktop.csproj -c Release `
 
 在非 Windows 主机上交叉编译需追加 `-p:EnableWindowsTargeting=true`。
 
-CI（`.github/workflows/windows.yml`）在 `windows-latest` 上构建并发布自包含单文件 exe，打 `windows-v*` tag 时发布 Release。
+CI（`.github/workflows/windows.yml`）在 `windows-latest` 上安装 WiX，调用同一个打包脚本产出 MSI + zip + 校验文件；
+打 `windows-v*` tag 时把三件套挂到 Release。
+
+## 安装包（MSI / 便携 zip）
+
+```powershell
+# 需要 .NET 8 SDK 与 WiX 5：
+#   dotnet tool install --global wix
+#   wix extension add --global WixToolset.UI.wixext/5.0.2
+pwsh installer/build-installer.ps1
+```
+
+一次产出（落在 `dist/`，已被 `.gitignore` 忽略）：
+
+| 产物 | 说明 |
+| --- | --- |
+| `AzCode-1.0.0-win-x64.msi` | 安装包（约 53 MB）：**per-user 安装，不需要管理员**；开始菜单快捷方式、ARP 卸载项、图标、许可页（内嵌 LICENSE）；可用 `INSTALLDIR=` 改安装目录 |
+| `AzCode-1.0.0-win-x64.zip` | 便携版，解压即用（zip 根就是 `AzCode.Desktop.exe`） |
+| `SHA256SUMS.txt` | 标准 `sha256sum` 格式，两条记录对应 MSI 与 zip |
+
+```powershell
+# 静默安装到自定义目录 / 卸载
+msiexec /i dist\AzCode-1.0.0-win-x64.msi /qn INSTALLDIR="D:\Apps\AzCode"
+msiexec /x dist\AzCode-1.0.0-win-x64.msi /qn
+```
+
+卸载只删程序目录与开始菜单快捷方式，**`%APPDATA%\AzCode` 里的配置、会话、技能、记忆、日志都会保留**。
+细节与踩坑见 [`installer/README.md`](./installer/README.md)。
 
 ## 目录
 

@@ -19,19 +19,39 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      # WiX v5 作为全局工具安装；打包脚本会优先用 ~/.dotnet/tools/wix.exe
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add --global WixToolset.UI.wixext/5.0.2
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" --version
+
       - name: Restore
         run: dotnet restore src/AzCode.Desktop/AzCode.Desktop.csproj
 
       - name: Build
         run: dotnet build src/AzCode.Desktop/AzCode.Desktop.csproj -c Release --no-restore
 
-      - name: Publish (win-x64, self-contained single file)
-        run: dotnet publish src/AzCode.Desktop/AzCode.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o dist
+      # 一次产出：自包含单文件 exe → MSI → 便携 zip → SHA256SUMS.txt
+      - name: Build installer (MSI + zip + sha256)
+        shell: pwsh
+        run: ./installer/build-installer.ps1
+
+      - name: Show artifacts
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -File | Select-Object Name, Length
+          Get-Content dist/SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: azcode-console-win-x64
-          path: dist/**
+          name: azcode-windows-installer
+          path: |
+            dist/AzCode-*-win-x64.msi
+            dist/AzCode-*-win-x64.zip
+            dist/SHA256SUMS.txt
           retention-days: 14
 
   release:
@@ -41,9 +61,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: azcode-console-win-x64
+          name: azcode-windows-installer
           path: dist
-      - uses: softprops/action-gh-release@v2
+
+      - name: Attach MSI + portable zip + checksums
+        uses: softprops/action-gh-release@v2
         with:
-          files: dist/**
+          files: |
+            dist/AzCode-*-win-x64.msi
+            dist/AzCode-*-win-x64.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true

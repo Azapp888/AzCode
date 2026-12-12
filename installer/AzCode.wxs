@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AzCode 1.0.0 Windows 安装包（WiX Toolset v5）
+
+  设计要点：
+  - perUser + 装到 %LOCALAPPDATA%\Programs\AzCode：不需要管理员提权；INSTALLDIR 可在命令行覆盖，
+    例如 msiexec /i AzCode-1.0.0-win-x64.msi /qn INSTALLDIR="D:\Apps\AzCode"
+  - 用 <Files Include="..\dist\app\**"> 直接收自包含发布产物，不经过 heat
+  - 开始菜单快捷方式、ARP 图标与帮助链接、WixUI_InstallDir 标准向导
+  - 卸载只删程序目录与快捷方式，不动 %APPDATA%\AzCode 用户数据
+
+  构建（见 installer/build-installer.ps1）：
+    wix build installer/AzCode.wxs -arch x64 -o dist/AzCode-1.0.0-win-x64.msi -ext WixToolset.UI.wixext
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="AzCode"
+           Manufacturer="Azapp"
+           Version="1.0.0"
+           UpgradeCode="6F1B2C9A-4D7E-4B32-9C55-3A8E0D41F7B6"
+           Scope="perUser"
+           Compressed="yes"
+           Language="1033"
+           Codepage="65001">
+
+    <SummaryInformation Description="AzCode 1.0.0 — 本机自动化助手"
+                       Manufacturer="Azapp" />
+
+    <MajorUpgrade DowngradeErrorMessage="已安装更新版本的 AzCode，请先在「应用和功能」中卸载后再安装此版本。" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- per-user 安装位置：%LOCALAPPDATA%\Programs\AzCode（INSTALLDIR 可在命令行覆盖） -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLDIR" Name="AzCode" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- 开始菜单：%APPDATA%\Microsoft\Windows\Start Menu\Programs\AzCode -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AzCodeMenuFolder" Name="AzCode" />
+    </StandardDirectory>
+
+    <Icon Id="AppIcon" SourceFile="src\AzCode.Desktop\Assets\app.ico" />
+
+    <Feature Id="MainFeature" Title="AzCode" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <!-- 自包含发布产物（单文件 exe）；发布后由构建脚本删掉 .pdb，故 ** 只剩 exe -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLDIR">
+      <Files Include="..\dist\app\**" />
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="AzCodeMenuFolder" Guid="*">
+      <Shortcut Id="StartMenuShortcut"
+                Name="AzCode"
+                Description="本机自动化助手"
+                Target="[INSTALLDIR]AzCode.Desktop.exe"
+                WorkingDirectory="INSTALLDIR"
+                Icon="AppIcon" />
+      <RemoveFolder Id="RemoveAzCodeMenuFolder" On="uninstall" />
+      <!-- 组件 KeyPath：记录安装标记，卸载时一并清理 -->
+      <RegistryValue Root="HKCU"
+                     Key="Software\Azapp\AzCode"
+                     Name="StartMenuShortcut"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+    </Component>
+
+    <!-- ARP（应用和功能）条目；ARPNOMODIFY 由 WixUI_InstallDir 自带，勿重复声明 -->
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://atomgit.com/Azapp_/AzCode" />
+    <Property Id="ARPURLINFOABOUT" Value="https://atomgit.com/Azapp_/AzCode" />
+
+    <!-- 64 位系统检查 -->
+    <Launch Condition="VersionNT64" Message="AzCode 需要 64 位 Windows（Windows 10 或更高版本）。" />
+
+    <!-- 标准向导 + 安装目录选择页 -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <WixVariable Id="WixUILicenseRtf" Value="installer\License.rtf" />
+    <ui:WixUI Id="WixUI_InstallDir" />
+
+  </Package>
+</Wix>
