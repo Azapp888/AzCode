@@ -54,21 +54,81 @@ jobs:
             dist/SHA256SUMS.txt
           retention-days: 14
 
+  # 兜底发版：只有该 tag 还没有 Release 时才创建并上传。
+  # 官方资产以手工 dist/ 产物为准（见 installer/README.md「发布口径」）——
+  # MSI/zip 每次重建哈希都会变，CI 绝不能覆盖已发布的官方资产，所以这里先查再动。
   release:
     if: startsWith(github.ref, 'refs/tags/windows-v')
     runs-on: windows-latest
     needs: [build]
     steps:
-      - uses: actions/download-artifact@v4
+      - name: 检查该 tag 的 Release 是否已存在
+        id: guard
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $existing = gh release view $tag --repo "${{ github.repository }}" --json tagName,url,isDraft 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release 已存在，保留官方资产，跳过 CI 兜底上传。"
+            Write-Host "  tag  : $tag"
+            Write-Host "  view : $existing"
+            "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+          else {
+            Write-Host "Release 不存在，本次由 CI 创建兜底 Release（资产名带 -ci 后缀，不与官方资产同名）。"
+            Write-Host "  tag  : $tag"
+            "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: 下载构建产物
+        if: steps.guard.outputs.exists == 'false'
+        uses: actions/download-artifact@v4
         with:
           name: azcode-windows-installer
           path: dist
 
-      - name: Attach MSI + portable zip + checksums
+      # 兜底资产统一加 -ci 后缀，并重新算一份 SHA256SUMS-ci.txt：
+      # 既避免与官方同名（同名会上传失败或顶掉官方），也让校验口径自洽。
+      - name: 兜底资产加 -ci 后缀并重算校验
+        if: steps.guard.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          (Get-ChildItem dist -File |
+            Where-Object { $_.Extension -eq '.msi' -or $_.Extension -eq '.zip' }) |
+            ForEach-Object {
+              $newName = $_.BaseName + '-ci' + $_.Extension
+              Move-Item -LiteralPath $_.FullName -Destination (Join-Path $_.DirectoryName $newName) -Force
+            }
+          Remove-Item dist\SHA256SUMS.txt -Force -ErrorAction SilentlyContinue
+
+          $lines = foreach ($f in Get-ChildItem dist -File) {
+            $hash = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Get-Location) 'dist\SHA256SUMS-ci.txt'),
+            (($lines -join "`n") + "`n"))
+
+          Write-Host "兜底资产："
+          Get-ChildItem dist -File | Select-Object Name, Length
+          Get-Content dist\SHA256SUMS-ci.txt
+
+      - name: 创建兜底 Release 并上传（-ci 资产）
+        if: steps.guard.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
+          name: AzCode Windows ${{ github.ref_name }} (CI 兜底构建)
+          body: |
+            > **CI 兜底 Release**
+            >
+            > 官方发布资产以手工 `dist/` 产物为准；本 Release 的文件是 CI 重新构建的产物，
+            > 文件名统一带 `-ci` 后缀，校验以本 Release 内的 `SHA256SUMS-ci.txt` 为准。
+            > 若要发布正式版本，请按 `installer/README.md` 的「发布口径」手工打包并替换。
           files: |
-            dist/AzCode-*-win-x64.msi
-            dist/AzCode-*-win-x64.zip
-            dist/SHA256SUMS.txt
+            dist/*-ci.msi
+            dist/*-ci.zip
+            dist/SHA256SUMS-ci.txt
+          fail_on_unmatched_files: true
           generate_release_notes: true
