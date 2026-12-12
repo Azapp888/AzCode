@@ -67,7 +67,7 @@ public sealed class AttachmentItem
 
     public string DetailLabel => $"{SizeLabel}" + (Truncated ? " · 内容已截断" : "");
 
-    /// <summary>类型名（消息气泡卡片上的第二行用「类型 · 大小」）。</summary>
+    /// <summary>类型名（SummaryLabel 的兜底分支用；气泡卡片第二行只显示大小，改为 DetailLabel）。</summary>
     public string TypeLabel => Kind switch
     {
         AttachmentKind.Image => "图片",
@@ -77,12 +77,9 @@ public sealed class AttachmentItem
             : "文件",
     };
 
-    /// <summary>气泡卡片的副标题：类型 + 大小（+ 截断标记）。</summary>
-    public string CardSubLabel => $"{TypeLabel} · {DetailLabel}";
-
     /// <summary>
     /// 一句话摘要（类型 + 尺寸 + 大小）：图片/音频发给视觉模型时随 ContentPart 带过去，
-    /// 模型不支持多模态时直接改写成这句文字说明，附件信息不会丢。
+    /// 文件名之外的信息（原图尺寸等）不丢；超出内联上限时也用它作为文字说明。
     /// </summary>
     public string SummaryLabel => Kind switch
     {
