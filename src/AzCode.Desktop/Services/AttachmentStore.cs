@@ -1,5 +1,7 @@
 using System.IO;
 using System.Text;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AzCode.Desktop.Models;
 using AzCode.Desktop.Services.TextExtract;
@@ -48,6 +50,70 @@ public static class AttachmentStore
         { ".pdf", ".docx", ".xlsx", ".pptx" };
 
     public static string Dir => Path.Combine(AppConfig.ConfigDir, "attachments");
+
+    /// <summary>
+    /// 界面提示通道：解析失败、模型不支持多模态、打开文件失败都从这里回给聊天页气泡。
+    /// AttachmentBar 在构造时转成自己的 Notice 事件（页面单实例，不做退订）。
+    /// </summary>
+    public static event Action<string>? Notice;
+
+    public static void Notify(string text) => Notice?.Invoke(text);
+
+    /// <summary>模型拒绝多模态时给用户看的中文提示（providers 侧降级重试后调用 Notify 传这句）。</summary>
+    public const string MediaUnsupportedHint = "当前模型不支持图片/音频输入，本次附件已改为文字说明继续发送。";
+
+    /// <summary>用系统默认程序打开附件（消息气泡点击）。</summary>
+    public static bool OpenFile(string path)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Notify($"无法打开「{Path.GetFileName(path)}」：{ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 模型报「不支持这类输入」的错误吗？只看状态码 + 关键词，
+    /// 判定错了最多多花一次无图重试，不会把可用请求降级。
+    /// </summary>
+    public static bool IsMediaRejection(string? message)
+    {
+        if (string.IsNullOrEmpty(message)) return false;
+        var text = message.ToLowerInvariant();
+        return text.Contains("image") || text.Contains("audio") || text.Contains("vision")
+            || text.Contains("multimodal") || text.Contains("input_audio")
+            || text.Contains("不支持") || text.Contains("无法识别");
+    }
+
+    /// <summary>
+    /// 把消息里的图片/音频块改写成文件名说明（模型不支持多模态时的降级路径），
+    /// 返回是否真的做过降级。降级后请求体与纯文本路径一致。
+    /// </summary>
+    public static bool DegradeMedia(List<ChatMessage> messages)
+    {
+        var changed = false;
+        foreach (var msg in messages)
+        {
+            if (msg.ContentParts is not { Count: > 0 } parts) continue;
+            if (parts.All(p => p.IsText)) continue;
+
+            var note = new StringBuilder();
+            foreach (var part in parts.Where(p => !p.IsText))
+                note.Append("\n\n【附件：").Append(part.Name ?? "未命名附件")
+                    .Append("（").Append(part.Text ?? part.MimeType ?? "未知类型")
+                    .Append("，当前模型不支持图片/音频输入，已改为文字说明）】");
+
+            msg.Content = (msg.Content ?? "") + note;
+            msg.ContentParts = null;
+            changed = true;
+        }
+        return changed;
+    }
 
     /// <summary>把剪贴板里的位图存成 png 临时文件（粘贴截图用）。</summary>
     public static string? SaveClipboardImage(BitmapSource image)
@@ -104,10 +170,15 @@ public static class AttachmentStore
             var truncated = false;
             BitmapSource? thumbnail = null;
             string? dataUrl = null;
+            var pixelWidth = 0;
+            var pixelHeight = 0;
+            string? unreadable = null;
 
             if (kind == AttachmentKind.Image)
             {
-                thumbnail = MakeThumbnail(path);
+                thumbnail = MakeThumbnail(path, out var size);
+                pixelWidth = size.Width;
+                pixelHeight = size.Height;
                 dataUrl = info.Length <= InlineMaxBytes ? ToDataUrl(path, mime) : null;
             }
             else if (kind == AttachmentKind.Audio)
@@ -116,7 +187,7 @@ public static class AttachmentStore
             }
             else
             {
-                text = DocumentText.Extract(path, out truncated);
+                text = DocumentText.Extract(path, out truncated, out unreadable);
                 if (text is null) kind = AttachmentKind.Other;
             }
 
@@ -130,7 +201,10 @@ public static class AttachmentStore
                 Thumbnail = thumbnail,
                 Text = text,
                 Truncated = truncated,
+                Unreadable = unreadable is not null,
                 DataUrl = dataUrl,
+                PixelWidth = pixelWidth,
+                PixelHeight = pixelHeight,
             };
         }
         catch (Exception ex)
@@ -157,6 +231,8 @@ public static class AttachmentStore
                         Url = item.DataUrl,
                         MimeType = item.MimeType,
                         Name = item.Name,
+                        // 描述随块带过去：模型拒绝多模态时 DegradeMedia 直接用它改写文字说明。
+                        Text = item.SummaryLabel,
                     });
                     break;
 
@@ -167,13 +243,14 @@ public static class AttachmentStore
                         Url = item.DataUrl,
                         MimeType = item.MimeType,
                         Name = item.Name,
+                        Text = item.SummaryLabel,
                     });
                     break;
 
                 case AttachmentKind.Image:
                 case AttachmentKind.Audio:
-                    sb.Append("\n\n【附件：").Append(item.Name).Append("（").Append(item.SizeLabel)
-                      .Append("，超出内联上限，未随请求发送）】");
+                    sb.Append("\n\n【附件：").Append(item.Name).Append("（").Append(item.SummaryLabel)
+                      .Append("，超出内联上限未随请求发送，仅作文字说明）】");
                     break;
 
                 default:
@@ -197,19 +274,22 @@ public static class AttachmentStore
         return (parts, sb.ToString());
     }
 
-    private static BitmapSource? MakeThumbnail(string path)
+    /// <summary>按原始像素尺寸生成缩略图（长边 96px），顺带把原图宽高带出去给文字说明用。</summary>
+    private static BitmapSource? MakeThumbnail(string path, out (int Width, int Height) size)
     {
+        size = default;
         try
         {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.UriSource = new Uri(path);
-            bitmap.DecodePixelWidth = 96;
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            return bitmap;
+            using var stream = File.OpenRead(path);
+            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            size = (frame.PixelWidth, frame.PixelHeight);
+
+            var scale = 96.0 / Math.Max(frame.PixelWidth, frame.PixelHeight);
+            BitmapSource thumb = scale < 1
+                ? new TransformedBitmap(frame, new ScaleTransform(scale, scale))
+                : frame;
+            thumb.Freeze();
+            return thumb;
         }
         catch
         {

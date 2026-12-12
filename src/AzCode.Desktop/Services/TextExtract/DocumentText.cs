@@ -22,10 +22,14 @@ public static class DocumentText
         ".hpp", ".sh", ".ps1", ".bat", ".sql", ".html", ".css", ".scss", ".toml", ".gradle", ".cfg", ".conf",
     };
 
-    /// <summary>按扩展名抽取正文；不支持的类型返回 null。</summary>
-    public static string? Extract(string path, out bool truncated)
+    /// <summary>按扩展名抽取正文；不支持的类型返回 null（error 给出中文原因）。</summary>
+    public static string? Extract(string path, out bool truncated) => Extract(path, out truncated, out _);
+
+    /// <summary>同上，额外回报解析失败原因，供界面提示「这个文件读不出正文」。</summary>
+    public static string? Extract(string path, out bool truncated, out string? error)
     {
         truncated = false;
+        error = null;
         var ext = Path.GetExtension(path).ToLowerInvariant();
         try
         {
@@ -49,7 +53,8 @@ public static class DocumentText
         }
         catch (Exception ex)
         {
-            return $"[无法解析该文件：{ex.Message}]";
+            error = ex.Message;
+            return null;
         }
     }
 
@@ -118,8 +123,13 @@ public static class DocumentText
                 {
                     var value = cell.Element(ns + "v")?.Value ?? string.Empty;
                     var type = cell.Attribute("t")?.Value;
+
+                    // 字符串单元格三种写法：sharedStrings 索引（Excel 默认）、
+                    // 内联字符串 <is><t>（openpyxl/LibreOffice 常见）、公式结果 t="str"。
                     if (type == "s" && int.TryParse(value, out var index) && index >= 0 && index < shared.Count)
                         return shared[index];
+                    if (type is "inlineStr" or "str" && cell.Descendants(ns + "t").Any())
+                        return string.Concat(cell.Descendants(ns + "t").Select(t => t.Value));
                     return value;
                 });
                 var line = string.Join("\t", cells);

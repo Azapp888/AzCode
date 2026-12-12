@@ -16,12 +16,15 @@ public partial class ChatPage
 
     partial void OnFilesDropped(IReadOnlyList<string> paths) => AttachBar.AddFiles(paths);
 
-    /// <summary>Ctrl+V 粘贴剪贴板里的图片；文本框内的普通文本粘贴不拦截。</summary>
+    /// <summary>
+    /// Ctrl+V 粘贴剪贴板里的图片（截图）：只有剪贴板里没有可粘贴文本时才拦截，
+    /// 否则让文本框照常粘贴文字，避免抢掉普通文本粘贴。
+    /// </summary>
     private void Root_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.V || (Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
-        if (Keyboard.Modifiers == ModifierKeys.Control && Keyboard.FocusedElement is TextBox) return;
         if (!Clipboard.ContainsImage()) return;
+        if (Keyboard.FocusedElement is TextBox && Clipboard.ContainsText()) return;
 
         var image = Clipboard.GetImage();
         if (image is null) return;

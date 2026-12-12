@@ -1,0 +1,34 @@
+<UserControl x:Class="AzCode.Desktop.Controls.AttachmentCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 消息气泡里的附件卡：图片是缩略图，其它是类型角标；下面写名称与大小，点一下用默认程序打开 -->
+    <Border Background="#26FFFFFF"
+            CornerRadius="8"
+            Padding="4,4,4,3"
+            Margin="0,0,6,6"
+            Cursor="Hand"
+            MouseLeftButtonUp="Card_MouseLeftButtonUp"
+            ToolTip="{Binding DetailLabel}">
+        <StackPanel Width="104">
+            <Grid Height="64" Margin="0,0,0,3">
+                <TextBlock Text="{Binding IconLabel}"
+                           FontSize="12"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Brand.OnPrimaryMuted}" />
+                <Border CornerRadius="5" ClipToBounds="True">
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                </Border>
+            </Grid>
+            <TextBlock Text="{Binding Name}"
+                       FontSize="11"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Brand.OnPrimary}" />
+            <TextBlock Text="{Binding CardSubLabel}"
+                       FontSize="10"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Brand.OnPrimaryMuted}" />
+        </StackPanel>
+    </Border>
+</UserControl>

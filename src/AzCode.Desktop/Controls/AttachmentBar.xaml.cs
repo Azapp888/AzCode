@@ -21,6 +21,8 @@ public partial class AttachmentBar : UserControl
     {
         InitializeComponent();
         Chips.ItemsSource = _items;
+        // 模型不支持多模态、打开附件失败等全局提示，一律转成本条的中文提示。
+        AttachmentStore.Notice += text => Notice?.Invoke(text);
     }
 
     public IReadOnlyList<AttachmentItem> Items => _items;
@@ -47,7 +49,9 @@ public partial class AttachmentBar : UserControl
             }
 
             _items.Add(item);
-            if (item.Kind == AttachmentKind.Other)
+            if (item.Unreadable)
+                Notice?.Invoke($"「{item.Name}」读不出正文（文件可能损坏或已加密），已按文件名说明随消息发送。");
+            else if (item.Kind == AttachmentKind.Other)
                 Notice?.Invoke($"「{item.Name}」不是可读的文本/图片/音频，已按文件说明发送。");
         }
     }
