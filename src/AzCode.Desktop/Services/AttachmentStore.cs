@@ -52,15 +52,12 @@ public static class AttachmentStore
     public static string Dir => Path.Combine(AppConfig.ConfigDir, "attachments");
 
     /// <summary>
-    /// 界面提示通道：解析失败、模型不支持多模态、打开文件失败都从这里回给聊天页气泡。
+    /// 界面提示通道：打开附件失败等由这里回给聊天页气泡。
     /// AttachmentBar 在构造时转成自己的 Notice 事件（页面单实例，不做退订）。
     /// </summary>
     public static event Action<string>? Notice;
 
     public static void Notify(string text) => Notice?.Invoke(text);
-
-    /// <summary>模型拒绝多模态时给用户看的中文提示（providers 侧降级重试后调用 Notify 传这句）。</summary>
-    public const string MediaUnsupportedHint = "当前模型不支持图片/音频输入，本次附件已改为文字说明继续发送。";
 
     /// <summary>用系统默认程序打开附件（消息气泡点击）。</summary>
     public static bool OpenFile(string path)
@@ -75,44 +72,6 @@ public static class AttachmentStore
             Notify($"无法打开「{Path.GetFileName(path)}」：{ex.Message}");
             return false;
         }
-    }
-
-    /// <summary>
-    /// 模型报「不支持这类输入」的错误吗？只看状态码 + 关键词，
-    /// 判定错了最多多花一次无图重试，不会把可用请求降级。
-    /// </summary>
-    public static bool IsMediaRejection(string? message)
-    {
-        if (string.IsNullOrEmpty(message)) return false;
-        var text = message.ToLowerInvariant();
-        return text.Contains("image") || text.Contains("audio") || text.Contains("vision")
-            || text.Contains("multimodal") || text.Contains("input_audio")
-            || text.Contains("不支持") || text.Contains("无法识别");
-    }
-
-    /// <summary>
-    /// 把消息里的图片/音频块改写成文件名说明（模型不支持多模态时的降级路径），
-    /// 返回是否真的做过降级。降级后请求体与纯文本路径一致。
-    /// </summary>
-    public static bool DegradeMedia(List<ChatMessage> messages)
-    {
-        var changed = false;
-        foreach (var msg in messages)
-        {
-            if (msg.ContentParts is not { Count: > 0 } parts) continue;
-            if (parts.All(p => p.IsText)) continue;
-
-            var note = new StringBuilder();
-            foreach (var part in parts.Where(p => !p.IsText))
-                note.Append("\n\n【附件：").Append(part.Name ?? "未命名附件")
-                    .Append("（").Append(part.Text ?? part.MimeType ?? "未知类型")
-                    .Append("，当前模型不支持图片/音频输入，已改为文字说明）】");
-
-            msg.Content = (msg.Content ?? "") + note;
-            msg.ContentParts = null;
-            changed = true;
-        }
-        return changed;
     }
 
     /// <summary>把剪贴板里的位图存成 png 临时文件（粘贴截图用）。</summary>
@@ -231,7 +190,7 @@ public static class AttachmentStore
                         Url = item.DataUrl,
                         MimeType = item.MimeType,
                         Name = item.Name,
-                        // 描述随块带过去：模型拒绝多模态时 DegradeMedia 直接用它改写文字说明。
+                        // 摘要随块带上（尺寸/大小），文件名之外的信息不丢。
                         Text = item.SummaryLabel,
                     });
                     break;
