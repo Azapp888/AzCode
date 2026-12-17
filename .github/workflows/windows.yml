@@ -70,7 +70,10 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $existing = gh release view $tag --repo "${{ github.repository }}" --json tagName,url,isDraft 2>$null
-          if ($LASTEXITCODE -eq 0) {
+          $found = $LASTEXITCODE -eq 0
+          # 后续脚本行的退出码不能被这里残留的 1 干扰（$ErrorActionPreference 下的 pwsh 会据此判失败）
+          $global:LASTEXITCODE = 0
+          if ($found) {
             Write-Host "Release 已存在，保留官方资产，跳过 CI 兜底上传。"
             Write-Host "  tag  : $tag"
             Write-Host "  view : $existing"
