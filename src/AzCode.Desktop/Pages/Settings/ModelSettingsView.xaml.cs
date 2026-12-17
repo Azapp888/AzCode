@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using AzCode.Desktop.Controls;
 using AzCode.Desktop.Models;
 using AzCode.Desktop.Services;
 using AzCode.Desktop.Services.Llm;
@@ -238,12 +239,28 @@ public partial class ModelSettingsView : UserControl, ISettingsSection
                 return;
             }
 
-            foreach (var model in models.Where(m => !provider.Models.Contains(m)))
-                provider.Models.Add(model);
+            var existing = new HashSet<string>(provider.Models);
+            var fresh = models.Where(m => !existing.Contains(m)).ToList();
+            if (fresh.Count == 0)
+            {
+                TxtStatus.Text = $"服务端返回 {models.Count} 个模型，都已在列表中。";
+                return;
+            }
+
+            var picked = ModelPickerDialog.Show(Window.GetWindow(this), models, existing);
+            if (picked.Count == 0)
+            {
+                TxtStatus.Text = "已取消，未添加模型。";
+                return;
+            }
+
+            foreach (var model in picked)
+                if (!provider.Models.Contains(model))
+                    provider.Models.Add(model);
 
             _cfg.Save();
             ShowProvider(provider);
-            TxtStatus.Text = $"已拉取 {models.Count} 个模型，可在“模型”下拉里选择。";
+            TxtStatus.Text = $"已添加 {picked.Count} 个模型（服务端共 {models.Count} 个），可在“模型”下拉里选择。";
         }
         catch (Exception ex)
         {

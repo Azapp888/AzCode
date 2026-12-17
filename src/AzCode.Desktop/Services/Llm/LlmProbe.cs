@@ -88,6 +88,7 @@ public static class LlmProbe
     private static string ListUrl(ProviderAccount provider)
     {
         var baseUrl = string.IsNullOrWhiteSpace(provider.BaseUrl) ? "" : provider.BaseUrl.TrimEnd('/');
+        if (baseUrl.EndsWith("/models", StringComparison.OrdinalIgnoreCase)) return baseUrl;
         return provider.Kind switch
         {
             ProviderKind.Anthropic => baseUrl.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)

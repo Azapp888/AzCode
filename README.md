@@ -108,7 +108,7 @@ AzCode Desktop (.NET 8 / WPF)
 
 - 三类协议适配器，按账号类型路由：**OpenAI 兼容**（DeepSeek、豆包方舟、SiliconFlow、Moonshot、vLLM / LM Studio、任意 baseUrl）、**Anthropic messages**、**Gemini generateContent**。
 - 多账号并存：新增（内置常见厂商预设）/ 编辑 / 启用停用 / 删除；密钥只写本机 `config.json`，旧版只有 DeepSeek 字段的配置会自动迁移成一个账号并双向镜像。
-- 模型选择：手填、`/models` 拉取、预设；聊天页模型芯片按「账号 → 模型」两级菜单切换并持久化，重启保留。
+- 模型选择：手填、`/models` 拉取、预设；拉取后弹出勾选列表（已添加的不再重复勾选，可全选/全不选），确认才写入账号的模型列表。聊天页模型芯片按「账号 → 模型」两级菜单切换并持久化，重启保留。
 - 思考深度四档（关闭 / 快速 / 标准 / 深度）按厂商翻译：OpenAI 兼容用 `reasoning_effort`（方舟再加 `thinking.type`）、Anthropic 用 `thinking.budget_tokens`、Gemini 用 `thinkingConfig.thinkingBudget`；网关返回 400/422 时自动去参重试一次，不中断任务。
 - 流式：SSE 增量（含 `tool_calls` 分片聚合）驱动聊天页打字机效果，失败回退非流式。
 
@@ -299,7 +299,7 @@ src/AzCode.Desktop/
     GlobalHotkey.cs / RuntimeLog.cs  全局热键 / 按天运行日志
     WindowBackdrop.cs / ThemeService.cs   Mica/Acrylic 材质 / 明暗主题切换
     GitHubClient.cs / SkillStore.cs / ConversationStore.cs
-  Controls/                          AttachmentBar / AttachmentCard / ModelPicker / SessionList / MarkdownRenderer
+  Controls/                          AttachmentBar / AttachmentCard / ModelPicker / ModelPickerDialog / SessionList / MarkdownRenderer
   Pages/                             ChatPage(+.Attachments/.Sessions) / MemoryPage / SkillsPage / GithubPage / LogsPage
   Pages/Settings/                    分节宿主 + Model / Memory / Logs 三个视图
   Views/AssistWindow.xaml            悬浮助理小窗
